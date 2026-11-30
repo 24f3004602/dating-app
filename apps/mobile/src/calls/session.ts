@@ -21,7 +21,7 @@
  * session that stopped) never touches the next one.
  */
 import { ApiError, type Schemas } from "@/api/client";
-import { type CheckModel, CheckRunner, type Fired } from "@/calls/checkRunner";
+import { type CheckModel, CheckRunner, type Fired, type Still } from "@/calls/checkRunner";
 import type { IceConfig, Link, StreamLike } from "@/calls/peer";
 
 export type CallOut = Schemas["CallOut"];
@@ -39,7 +39,7 @@ export type LiveApi = {
   connected(id: string): Promise<CallOut>;
   end(id: string, reason: EndReason): Promise<CallOut>;
   /** The nudity check fired on the other person's video (D167). */
-  flag(id: string, score: number, stills: Blob[]): Promise<FlagOut>;
+  flag(id: string, score: number, stills: Still[]): Promise<FlagOut>;
 };
 
 /** The phone's call sound while the camera is on (loudspeaker, screen kept on); none on the web. */

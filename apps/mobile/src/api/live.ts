@@ -126,7 +126,12 @@ export function liveApi(api: Api): LiveApi {
     flag: (id, score, stills) => {
       const form = new FormData();
       form.append("score", String(score));
-      stills.forEach((still, i) => form.append("frames", still, `frame-${i + 1}.jpg`));
+      stills.forEach((still, i) => {
+        const name = `frame-${i + 1}.jpg`;
+        // A phone's still is a file: React Native's FormData sends it from its address (D171).
+        if ("uri" in still) form.append("frames", { uri: still.uri, name, type: "image/jpeg" } as unknown as Blob);
+        else form.append("frames", still, name);
+      });
       return unwrap(
         api.POST("/v1/calls/{call_id}/flag", {
           ...path(id),

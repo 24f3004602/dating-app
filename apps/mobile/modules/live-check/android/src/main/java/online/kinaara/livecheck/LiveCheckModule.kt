@@ -1,0 +1,281 @@
+package online.kinaara.livecheck
+
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import com.oney.WebRTCModule.ThreadUtils
+import com.oney.WebRTCModule.WebRTCModule
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import org.tensorflow.lite.Interpreter
+import org.webrtc.VideoFrame
+import org.webrtc.VideoSink
+import org.webrtc.VideoTrack
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Live's nudity check in the Android app (stage 29d, D171): the web app's model (nsfwjs's
+ * MobileNetV2, MIT), converted to TFLite by the check-model workflow, on LiteRT.
+ *
+ * JS asks for one look at a time at the other person's video (src/calls/check.ts). A sink on that
+ * remote track copies the next frame to memory when a look asks for one and lets go of it at once:
+ * a hardware decoder can't deliver a frame while another is held. A look classifies the whole
+ * frame at 224 x 224, upright, as the web app does (pixels / 255; five classes: drawing, hentai,
+ * neutral, porn, sexy) and returns porn and hentai together. A look past the threshold also keeps
+ * the frame, at most 640 pixels on its long side, as a JPEG in the app's cache for the server's
+ * stills; stills older than two minutes are deleted with each new one, at stop() and at ready().
+ */
+class LiveCheckModule : Module() {
+  private var interpreter: Interpreter? = null
+  private val input: ByteBuffer = ByteBuffer.allocateDirect(4 * SIZE * SIZE * 3).order(ByteOrder.nativeOrder())
+  private val output = Array(1) { FloatArray(CLASSES) }
+  private var sink: FrameSink? = null
+  private var track: VideoTrack? = null
+  private var trackKey: String? = null
+  private var stills = 0
+
+  override fun definition() = ModuleDefinition {
+    Name("LiveCheck")
+
+    AsyncFunction("ready") { ready() }
+
+    AsyncFunction("look") { pcId: Int, trackId: String, threshold: Double -> look(pcId, trackId, threshold) }
+
+    AsyncFunction("stop") { stop() }
+
+    OnDestroy {
+      stop()
+      synchronized(this@LiveCheckModule) {
+        interpreter?.close()
+        interpreter = null
+      }
+    }
+  }
+
+  @Synchronized
+  private fun ready() {
+    if (interpreter != null) return
+    val context = appContext.reactContext ?: throw IllegalStateException("The app isn't ready")
+    val bytes = context.assets.open(MODEL).use { it.readBytes() }
+    val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+    model.put(bytes)
+    model.rewind()
+    val loaded = Interpreter(model, Interpreter.Options().setNumThreads(2))
+    input.rewind()
+    repeat(SIZE * SIZE * 3) { input.putFloat(0f) }
+    input.rewind()
+    loaded.run(input, output) // the first run allocates and warms up
+    interpreter = loaded
+    deleteStills(0) // anything an earlier run of the app left
+  }
+
+  @Synchronized
+  private fun look(pcId: Int, trackId: String, threshold: Double): Map<String, Any?>? {
+    ready()
+    val model = interpreter ?: return null
+    val frames = attach(pcId, trackId) ?: return null
+    val grab = frames.grab(WAIT_MS) ?: return null // no picture yet
+    try {
+      fillInput(grab.small!!, grab.rotation)
+      model.run(input, output)
+      val probabilities = output[0]
+      val score = min(1f, probabilities[PORN] + probabilities[HENTAI]).toDouble()
+      val still = if (score >= threshold) writeStill(grab.big!!, grab.rotation) else null
+      return mapOf("score" to score, "still" to still)
+    } finally {
+      grab.release()
+    }
+  }
+
+  @Synchronized
+  private fun stop() {
+    detach()
+    deleteStills(STILL_LIFE_MS)
+  }
+
+  /** A sink on this remote track (react-native-webrtc's own, looked up on its executor). */
+  private fun attach(pcId: Int, trackId: String): FrameSink? {
+    val key = "$pcId/$trackId"
+    if (key == trackKey) return sink
+    detach()
+    val webrtc = appContext.reactContext?.getNativeModule(WebRTCModule::class.java) ?: return null
+    val found = ThreadUtils.submitToExecutor<VideoTrack?> { webrtc.getTrack(pcId, trackId) as? VideoTrack }
+      .get(EXECUTOR_WAIT_S, TimeUnit.SECONDS) ?: return null
+    val newSink = FrameSink()
+    ThreadUtils.submitToExecutor(Runnable { found.addSink(newSink) }).get(EXECUTOR_WAIT_S, TimeUnit.SECONDS)
+    track = found
+    sink = newSink
+    trackKey = key
+    return newSink
+  }
+
+  private fun detach() {
+    val oldTrack = track
+    val oldSink = sink
+    track = null
+    sink = null
+    trackKey = null
+    if (oldTrack != null && oldSink != null) {
+      try {
+        ThreadUtils.submitToExecutor(Runnable { oldTrack.removeSink(oldSink) }).get(EXECUTOR_WAIT_S, TimeUnit.SECONDS)
+      } catch (_: Exception) {
+        // The track went with the call.
+      }
+    }
+  }
+
+  /** The model's input: the frame upright, RGB, 0 to 1 (BT.601 video range, as WebRTC's frames are). */
+  private fun fillInput(frame: VideoFrame.I420Buffer, rotation: Int) {
+    val w = frame.width
+    val h = frame.height
+    input.rewind()
+    for (oy in 0 until SIZE) {
+      for (ox in 0 until SIZE) {
+        val sx: Int
+        val sy: Int
+        when (rotation) {
+          90 -> { sx = oy; sy = h - 1 - ox }
+          180 -> { sx = w - 1 - ox; sy = h - 1 - oy }
+          270 -> { sx = w - 1 - oy; sy = ox }
+          else -> { sx = ox; sy = oy }
+        }
+        val rgb = rgbAt(frame, sx, sy)
+        input.putFloat(((rgb shr 16) and 0xff) / 255f)
+        input.putFloat(((rgb shr 8) and 0xff) / 255f)
+        input.putFloat((rgb and 0xff) / 255f)
+      }
+    }
+    input.rewind()
+  }
+
+  /** The frame upright as a JPEG in the app's cache; its file:// address for the upload. */
+  private fun writeStill(frame: VideoFrame.I420Buffer, rotation: Int): String {
+    val w = frame.width
+    val h = frame.height
+    val pixels = IntArray(w * h)
+    for (py in 0 until h) {
+      for (px in 0 until w) {
+        pixels[py * w + px] = rgbAt(frame, px, py) or (0xff shl 24)
+      }
+    }
+    var bitmap = Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    if (rotation != 0) {
+      val upright = Bitmap.createBitmap(bitmap, 0, 0, w, h, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+      bitmap.recycle()
+      bitmap = upright
+    }
+    deleteStills(STILL_LIFE_MS)
+    val dir = stillsDir().apply { mkdirs() }
+    stills += 1
+    val file = File(dir, "still-${System.currentTimeMillis()}-$stills.jpg")
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, STILL_QUALITY, it) }
+    bitmap.recycle()
+    return "file://${file.absolutePath}"
+  }
+
+  private fun stillsDir(): File =
+    File(appContext.reactContext?.cacheDir ?: throw IllegalStateException("The app isn't ready"), "live-check")
+
+  private fun deleteStills(olderThanMs: Long) {
+    val dir = try { stillsDir() } catch (_: IllegalStateException) { return }
+    val before = System.currentTimeMillis() - olderThanMs
+    dir.listFiles()?.filter { it.lastModified() <= before }?.forEach { it.delete() }
+  }
+
+  private companion object {
+    const val MODEL = "nsfw_mobilenet_v2.tflite"
+    const val SIZE = 224
+    const val CLASSES = 5
+    const val HENTAI = 1
+    const val PORN = 3
+    const val MAX_STILL_SIDE = 640
+    const val STILL_QUALITY = 85
+    const val STILL_LIFE_MS = 120_000L
+    const val WAIT_MS = 1_500L
+    const val EXECUTOR_WAIT_S = 2L
+
+    /** One pixel of an I420 frame as 0xRRGGBB (BT.601, video range). */
+    fun rgbAt(frame: VideoFrame.I420Buffer, x: Int, y: Int): Int {
+      val c = (frame.dataY.get(y * frame.strideY + x).toInt() and 0xff) - 16
+      val d = (frame.dataU.get((y shr 1) * frame.strideU + (x shr 1)).toInt() and 0xff) - 128
+      val e = (frame.dataV.get((y shr 1) * frame.strideV + (x shr 1)).toInt() and 0xff) - 128
+      val r = (1.164f * c + 1.596f * e).roundToInt().coerceIn(0, 255)
+      val g = (1.164f * c - 0.392f * d - 0.813f * e).roundToInt().coerceIn(0, 255)
+      val b = (1.164f * c + 2.017f * d).roundToInt().coerceIn(0, 255)
+      return (r shl 16) or (g shl 8) or b
+    }
+
+    /** A scaled copy of the whole frame in memory: never the decoder's own buffer. */
+    fun copy(buffer: VideoFrame.Buffer, width: Int, height: Int): VideoFrame.I420Buffer {
+      val scaled = buffer.cropAndScale(0, 0, buffer.width, buffer.height, width, height)
+      try {
+        return scaled.toI420() ?: throw IllegalStateException("The frame couldn't be read")
+      } finally {
+        scaled.release()
+      }
+    }
+
+    /** The still's size: the long side at most MAX_STILL_SIDE, both even. */
+    fun stillSize(width: Int, height: Int): Pair<Int, Int> {
+      val scale = min(1.0, MAX_STILL_SIDE.toDouble() / max(width, height))
+      return ((width * scale).roundToInt() and 1.inv()).coerceAtLeast(2) to
+        ((height * scale).roundToInt() and 1.inv()).coerceAtLeast(2)
+    }
+  }
+
+  /** One frame, copied twice: 224 x 224 for the model and a still's size. */
+  private class Grab {
+    val done = CountDownLatch(1)
+    @Volatile var small: VideoFrame.I420Buffer? = null
+    @Volatile var big: VideoFrame.I420Buffer? = null
+    @Volatile var rotation = 0
+
+    fun release() {
+      small?.release()
+      small = null
+      big?.release()
+      big = null
+    }
+  }
+
+  /** Copies the next frame when asked; otherwise lets every frame go by untouched. */
+  private class FrameSink : VideoSink {
+    private val lock = Any()
+    private var waiting: Grab? = null
+
+    override fun onFrame(frame: VideoFrame) {
+      val grab = synchronized(lock) { waiting.also { waiting = null } } ?: return
+      try {
+        val buffer = frame.buffer
+        grab.small = copy(buffer, SIZE, SIZE)
+        val (w, h) = stillSize(buffer.width, buffer.height)
+        grab.big = copy(buffer, w, h)
+        grab.rotation = frame.rotation
+      } catch (_: Throwable) {
+        grab.release()
+      } finally {
+        grab.done.countDown()
+      }
+    }
+
+    /** The next frame within `timeoutMs`, or null (no picture: a paused or frozen video). */
+    fun grab(timeoutMs: Long): Grab? {
+      val grab = Grab()
+      synchronized(lock) { waiting = grab }
+      if (!grab.done.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+        val untaken = synchronized(lock) { (waiting === grab).also { if (it) waiting = null } }
+        if (untaken) return null
+        grab.done.await() // a frame is being copied: it's nearly done
+      }
+      if (grab.small != null && grab.big != null) return grab
+      grab.release()
+      return null
+    }
+  }
+}

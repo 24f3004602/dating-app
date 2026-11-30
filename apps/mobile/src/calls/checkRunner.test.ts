@@ -78,6 +78,18 @@ test("CHECK-RUN-3: no still, no picture or a failed look: no firing, and the loo
   expect(fired).toHaveLength(1);
 });
 
+test("CHECK-RUN-5: stopping lets the model go of the call's video, once", async () => {
+  const release = jest.fn();
+  const run = new CheckRunner({ ready: async () => undefined, look: async () => under(), release }, () => undefined);
+  run.stop(); // not looking: nothing to let go
+  expect(release).not.toHaveBeenCalled();
+  run.start(stream);
+  await jest.advanceTimersByTimeAsync(0);
+  run.stop();
+  run.stop();
+  expect(release).toHaveBeenCalledTimes(1);
+});
+
 test("CHECK-RUN-4: one look at a time; stopping ends it; a new stream starts afresh", async () => {
   let resolve: (s: Sample) => void = () => undefined;
   const look = jest.fn(() => new Promise<Sample>((r) => (resolve = r)));

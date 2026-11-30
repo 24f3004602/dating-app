@@ -1,0 +1,32 @@
+name: check-model
+
+# Converts the web app's nudity check model (nsfwjs's MobileNetV2, D168) to TFLite for the Android
+# app (stage 29d, D171), run by hand: TensorFlow only here, never on the laptop. The artifact holds
+# the .tflite, its SHA-256 and report.json: Keras against the web app's own numbers, and each TFLite
+# kind against Keras. The chosen .tflite is then committed beside the Android check's code.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.12"
+      - name: TensorFlow (CPU) and Keras 2
+        run: |
+          uv venv .venv-model
+          uv pip install --python .venv-model "tensorflow-cpu==2.21.0" "tf-keras==2.21.0"
+      - name: Convert and check
+        run: .venv-model/bin/python apps/mobile/scripts/convert_check_model.py out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: check-model
+          path: out/
+          retention-days: 7

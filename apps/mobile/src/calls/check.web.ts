@@ -121,6 +121,13 @@ class WebCheck implements CheckModel {
     return video;
   }
 
+  /** The call is over: stop playing its video (the model stays loaded for the next one). */
+  release(): void {
+    if (!this.video) return;
+    this.video.pause();
+    this.video.srcObject = null;
+  }
+
   async look(stream: StreamLike): Promise<Sample | null> {
     const { tf, model } = await this.loaded();
     const video = this.videoFor(stream);

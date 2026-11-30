@@ -10,18 +10,23 @@
  */
 import type { StreamLike } from "@/calls/peer";
 
-/** One look at the video: the score (0 to 1), and the frame as a JPEG if it crossed the line. */
-export type Sample = { score: number; still: Blob | null };
+/** A frame kept as a JPEG: a Blob in the web app, a file in the app's cache on phones. */
+export type Still = Blob | { uri: string };
 
-/** The model on this device (check.web.ts; phones later, 29d). */
+/** One look at the video: the score (0 to 1), and the frame as a JPEG if it crossed the line. */
+export type Sample = { score: number; still: Still | null };
+
+/** The model on this device (check.web.ts; check.ts on Android, 29d). */
 export type CheckModel = {
   /** Load and warm up, once; later calls share it. Rejects if this device can't run it. */
   ready(): Promise<void>;
   /** Null while the video has no picture yet. */
   look(stream: StreamLike): Promise<Sample | null>;
+  /** The call is over: let go of its video (the model stays loaded). */
+  release?(): void;
 };
 
-export type Fired = { score: number; stills: Blob[] };
+export type Fired = { score: number; stills: Still[] };
 
 export const SAMPLE_MS = 1000;
 export const THRESHOLD = 0.85;
@@ -52,10 +57,12 @@ export class CheckRunner {
   }
 
   stop(): void {
+    const looking = this.stream !== null;
     this.stream = null;
     this.recent = [];
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (looking) this.model.release?.();
   }
 
   private later(ms: number): void {
@@ -82,7 +89,7 @@ export class CheckRunner {
     const over = this.recent.filter((s) => s.score >= THRESHOLD);
     if (over.length < NEEDED || this.now() < this.quietUntil) return;
     const stills = over
-      .filter((s): s is Sample & { still: Blob } => s.still !== null)
+      .filter((s): s is Sample & { still: Still } => s.still !== null)
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_STILLS)
       .map((s) => s.still);

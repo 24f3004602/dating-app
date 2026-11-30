@@ -1,0 +1,26 @@
+// Live's nudity check on Android (stage 29d, D171): a local Expo module, linked automatically
+// from apps/mobile/modules.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'online.kinaara'
+version = '0.1.0'
+
+android {
+  namespace "online.kinaara.livecheck"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // LiteRT (TensorFlow Lite): its arm64 library is 16 KB page ready (checked with apk_check.py's
+  // elf_problems on the AAR, 2026-11-30), as Google Play needs.
+  implementation "com.google.ai.edge.litert:litert:2.4.1"
+  // The call's remote video track: react-native-webrtc, which the app links already (and which
+  // exposes org.webrtc to its users).
+  compileOnly project(":react-native-webrtc")
+}
