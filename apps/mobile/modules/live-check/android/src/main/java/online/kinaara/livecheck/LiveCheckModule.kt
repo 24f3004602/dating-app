@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.WebRTCModule
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.tensorflow.lite.Interpreter
 import org.webrtc.VideoFrame
 import org.webrtc.VideoSink
 import org.webrtc.VideoTrack
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -43,11 +46,15 @@ class LiveCheckModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("LiveCheck")
 
-    AsyncFunction("ready") { ready() }
+    // Off Expo's one shared queue: a look waits for a frame (up to WAIT_MS) and every module's
+    // async functions share that queue's single thread.
+    AsyncFunction("ready") Coroutine { -> withContext(Dispatchers.IO) { ready() } }
 
-    AsyncFunction("look") { pcId: Int, trackId: String, threshold: Double -> look(pcId, trackId, threshold) }
+    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, threshold: Double ->
+      withContext(Dispatchers.IO) { look(pcId, trackId, threshold) }
+    }
 
-    AsyncFunction("stop") { stop() }
+    AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
 
     OnDestroy {
       stop()
