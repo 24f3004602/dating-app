@@ -12,7 +12,14 @@ import { expect, test } from "@playwright/test";
 import { apiEnv, CONSOLE_URL, WEB_URL } from "../env";
 import { checkA11y, PASSWORD, totp, watchErrors } from "./helpers";
 
-type Fixture = { email: string; enrollment_token: string; report_id: string; payment_utr: string; check_name: string };
+type Fixture = {
+  email: string;
+  enrollment_token: string;
+  report_id: string;
+  payment_utr: string;
+  check_name: string;
+  live_check_report_id: string;
+};
 
 function staffFixture(): Fixture {
   const out = execFileSync("uv", ["run", "python", "scripts/e2e_staff.py", "--password", PASSWORD], {
@@ -149,6 +156,28 @@ test("staff sign in with a second factor and work the queue", async ({ page, con
   await page.getByRole("button", { name: "Resolve" }).click();
   await expect(page.getByRole("status")).toHaveText("Report dismissed.");
   await expect(page.getByText("Dismissed", { exact: true })).toBeVisible();
+
+  // Live's nudity check (D167): a held case, for admins: the frames only when asked for, the
+  // firings, and a decision (dismissing ends the hold).
+  await page.getByRole("link", { name: "Reports" }).click();
+  await expect(page.getByText("Live check", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Possible nudity in a Live call" }).click();
+  await expect(page).toHaveURL(`${CONSOLE_URL}/admin/reports/${fixture.live_check_report_id}`);
+  await expect(page.getByRole("heading", { name: "What the check saw", level: 2 })).toBeVisible();
+  const frames = page.getByRole("list", { name: "Still frames from the call" });
+  await expect(frames).toBeHidden(); // behind the summary until an admin asks
+  await page.getByText("Show the 3 frames").click();
+  await expect(frames.getByRole("img")).toHaveCount(3);
+  const firstFrame = page.getByRole("img", { name: /^Still frame 1 of 3, / });
+  await expect.poll(() => firstFrame.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(400); // it loads
+  await expect(page.getByText(/^Warned .+, score 0\.93$/)).toBeVisible();
+  await expect(page.getByText(/^Held for review .+, score 0\.97$/)).toBeVisible();
+  await checkA11y(page, "console-live-check");
+  await page.screenshot({ path: "test-results/console-live-check.png", fullPage: true }); // for review
+  await page.getByLabel("Action").selectOption("dismiss");
+  await page.getByLabel(/Note for other staff/).fill("Labelled test data.");
+  await page.getByRole("button", { name: "Resolve" }).click();
+  await expect(page.getByRole("status")).toHaveText("Report dismissed.");
 
   // Photos, the audit log and staff (admin pages).
   await page.getByRole("link", { name: "Photos" }).click();

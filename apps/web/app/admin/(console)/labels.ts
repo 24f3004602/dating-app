@@ -9,6 +9,15 @@ export const REASONS: Record<string, string> = {
   other: "Something else",
 };
 
+/** A report Live's nudity check made (D167): its own title, wherever the reason would show. */
+export const CHECK_TITLE = "Possible nudity in a Live call";
+
+/** What Live's nudity check did each time it fired on someone (D167). */
+export const CHECK_OUTCOMES: Record<string, string> = {
+  warned: "Warned",
+  held: "Held for review",
+};
+
 export const STATUS: Record<string, string> = {
   open: "Open",
   in_review: "Being reviewed",
