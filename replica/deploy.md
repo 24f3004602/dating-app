@@ -322,7 +322,7 @@ Built but off: with `LIVE_CHECK` unset the API checks no call, refuses every fla
 
 1. In `infra/beta/.env`: `LIVE_CHECK=true`, and add `'wasm-unsafe-eval'` to `script-src` in `APP_CSP` (or run make-env.sh's `sed` on `app-csp.txt` again for that line). Without it the web app still checks, but logs a CSP violation each time TensorFlow.js loads.
 2. Release the API (migration 0024), the website and the web app together, then recreate `api`, `worker` and `edge` (the edge reads `APP_CSP`). Everyone accepts the Live rules again (version `2026-12`).
-3. **The Android app, in the same release:** run `android-apk` with `publish` (its versionCode is the run number; 0.1.20 was the first with the check). APKs before it don't run the check (D171) and can't accept the Live rules that describe it (409 `live_app_update`, D170): tell testers to update before using Live.
+3. **The Android app, in the same release:** run `android-apk` with `publish` (its versionCode is the run number; use 0.1.21 or later: 0.1.20 had the check on Expo's shared module thread). APKs before it don't run the check (D171) and can't accept the Live rules that describe it (409 `live_app_update`, D170): tell testers to update before using Live.
 4. **Check:** `curl -sI https://app.<domain>/ | grep -i content-security` shows `'wasm-unsafe-eval'`; `https://app.<domain>/vendor/nsfw-mobilenet-v2/model.json` answers 200; in a call between two test accounts in the web app, nothing covers an ordinary video, and `chrome://webrtc-internals` still shows only relay candidates. On the new APK, the same call from the phone: an ordinary video isn't covered either.
 
 ### Live calls and the plan: switching them on (stage 23, D123, D124)
