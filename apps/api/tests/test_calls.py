@@ -282,7 +282,8 @@ async def test_live_screen_and_what_stands_in_the_way(app: FastAPI, client: Asyn
     assert body | {"call": None} == {
         "available": True, "ready": "rules", "rules_version": RULES_VERSION, "rules_accepted": False,
         "free_calls": 5, "free_calls_left": 5, "free_call_seconds": 60, "plan": False, "plan_call_seconds": 600,
-        "waiting": False, "call": None, "lgbtq_labels": False, "lgbtq_only": False,
+        "waiting": False, "call": None, "lgbtq_labels": False, "lgbtq_only": False, "check_warned_at": None,
+        "check_hold": False,
     }  # fmt: skip
     assert (await join(client, newcomer)).json()["code"] == "live_rules"
     stale = await client.put("/v1/live/rules", json={"version": "1999-01"}, headers=newcomer.headers)
@@ -607,7 +608,8 @@ async def test_the_clock_and_the_allowance(
     assert (await client.get("/v1/live", headers=meera.headers)).json() | {"call": None} == {
         "available": True, "ready": "no_calls_left", "rules_version": RULES_VERSION, "rules_accepted": True,
         "free_calls": 5, "free_calls_left": 0, "free_call_seconds": 60, "plan": False, "plan_call_seconds": 600,
-        "waiting": False, "call": None, "lgbtq_labels": False, "lgbtq_only": False,
+        "waiting": False, "call": None, "lgbtq_labels": False, "lgbtq_only": False, "check_warned_at": None,
+        "check_hold": False,
     }  # fmt: skip
 
     # With the plan she calls again; with a free caller the call is still a minute,

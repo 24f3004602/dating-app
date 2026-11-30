@@ -24,6 +24,10 @@ record ends at `ends_at` whatever they do.
 
 Realtime hints (`call.updated`) tell the other device to refetch. The apps also
 poll, so a lost hint only slows a call's setup down.
+
+Live's nudity check (stage 29c, D167; check.py) runs in calls with strangers:
+`Call.checked`, set at pairing, is false for two members with an open match, and
+for every call while the server's `LIVE_CHECK` is off.
 """
 
 from __future__ import annotations
@@ -45,15 +49,29 @@ from app.errors import ApiError
 from app.modules.accounts.models import User
 from app.modules.auth.service import age_on, local_today
 from app.modules.billing import service as billing
-from app.modules.calls.models import Call, CallEndReason, CallMember, CallQueueEntry, CallState
+from app.modules.calls.models import (
+    Call,
+    CallEndReason,
+    CallMember,
+    CallQueueEntry,
+    CallState,
+    FlagOutcome,
+    LiveCheckFlag,
+)
 from app.modules.calls.schemas import CallOut, CallPeer, LiveOut, QueueOut, Readiness
 from app.modules.calls.sdp import InvalidSdpError, clean_sdp
 from app.modules.discovery import rules
-from app.modules.discovery.models import Preferences
-from app.modules.discovery.service import DEFAULT_AGE, approved_photo_count, base_available_to
+from app.modules.discovery.models import Match, Preferences
+from app.modules.discovery.service import (
+    DEFAULT_AGE,
+    approved_photo_count,
+    base_available_to,
+    held_by_live_check,
+)
 from app.modules.media.service import MIN_APPROVED_FOR_DISCOVERY
+from app.modules.privacy import retention
 from app.modules.profiles.models import Area, Profile
-from app.modules.safety.models import Report, ReportStatus
+from app.modules.safety.models import Report, ReportSource, ReportStatus
 from app.ratelimit import Limit
 
 # The Live rules a member accepts before a first call (the apps show them). A new
@@ -177,6 +195,57 @@ def _km_from(lat: float, lon: float) -> Any:
     return 2 * rules.EARTH_RADIUS_KM * func.asin(func.least(1.0, func.sqrt(h)))
 
 
+# --- the nudity check (D167) ------------------------------------------------------
+
+
+async def _matched(session: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> bool:
+    """An open match between the two: their calls aren't checked."""
+    lo, hi = (a, b) if a < b else (b, a)  # matches are stored ordered (D024)
+    found = await session.scalar(
+        select(Match.id).where(Match.user_a_id == lo, Match.user_b_id == hi, Match.closed_at.is_(None))
+    )
+    return found is not None
+
+
+async def cleared_at(session: AsyncSession, user_id: uuid.UUID) -> datetime | None:
+    """When our team last dismissed a hold of the check's on this member: warnings before it stop counting."""
+    found: datetime | None = await session.scalar(
+        select(func.max(Report.resolved_at)).where(
+            Report.subject_id == user_id,
+            Report.source == ReportSource.live_check,
+            Report.status == ReportStatus.dismissed,
+        )
+    )
+    return found
+
+
+async def latest_warning(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> datetime | None:
+    """The member's latest warning from the check that still counts: within `CHECK_WARNING`, and
+    after our team last cleared a hold of the check's on them."""
+    cleared = await cleared_at(session, user_id)
+    found: datetime | None = await session.scalar(
+        select(func.max(LiveCheckFlag.created_at)).where(
+            LiveCheckFlag.subject_id == user_id,
+            LiveCheckFlag.outcome == FlagOutcome.warned,
+            LiveCheckFlag.created_at >= now - retention.CHECK_WARNING,
+            LiveCheckFlag.created_at > cleared if cleared is not None else true(),
+        )
+    )
+    return found
+
+
+async def warned_in(session: AsyncSession, call_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    """The check warned this member in this call."""
+    found = await session.scalar(
+        select(LiveCheckFlag.id).where(
+            LiveCheckFlag.call_id == call_id,
+            LiveCheckFlag.subject_id == user_id,
+            LiveCheckFlag.outcome == FlagOutcome.warned,
+        )
+    )
+    return found is not None
+
+
 # --- calls -----------------------------------------------------------------------
 
 
@@ -255,6 +324,8 @@ async def call_out(session: AsyncSession, settings: Settings, call: Call, me: uu
         ended_at=call.ended_at,
         end_reason=call.end_reason,
         server_now=now,
+        checked=call.checked,
+        warned=await warned_in(session, call.id, me),
     )
 
 
@@ -295,6 +366,8 @@ async def live(session: AsyncSession, settings: Settings, user: User, available:
         call=await call_out(session, settings, call, user.id, now) if call else None,
         lgbtq_labels=_labelled(ready.profile),
         lgbtq_only=_lgbtq_only(ready.member, ready.profile),
+        check_warned_at=await latest_warning(session, user.id, now),
+        check_hold=bool((await session.execute(select(held_by_live_check(user.id)))).scalar_one()),
     )
 
 
@@ -431,6 +504,7 @@ async def join(
         user_a_id=entry.user_id, user_b_id=user.id, client_a=entry.client_id, client_b=client_id,
         state=CallState.connecting, limit_s=min(theirs.seconds, mine.seconds),
         free_a=theirs.free, free_b=mine.free, created_at=now,
+        checked=settings.live_check and not await _matched(session, entry.user_id, user.id),
     )  # fmt: skip
     session.add(call)
     await session.flush()

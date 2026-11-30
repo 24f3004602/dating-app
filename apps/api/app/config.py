@@ -169,6 +169,9 @@ class Settings(BaseSettings):
     calls_queue_ttl_s: int = Field(default=20, ge=5, le=120)
     # The same two people aren't paired again within this many hours.
     calls_repeat_hours: int = Field(default=24, ge=0, le=720)
+    # Live's nudity check (stage 29c, D167): off, no call is checked and every flag is refused.
+    # On only once the Live rules and the privacy notice in use describe it.
+    live_check: bool = False
 
     # Media (stage 7). "local" writes under media_dir (development); "memory"
     # is for tests. Production needs a private bucket adapter (owner setup).

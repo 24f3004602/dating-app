@@ -12,6 +12,10 @@
 
 No audio or video reaches the server: media flows between the two devices,
 through a TURN relay on servers people use.
+
+- `live_check_flags` (stage 29c, D167): each time the nudity check on one
+  person's device fired on the other's video: a warning, or the hold that
+  followed one. Kept with the call record (they go with it).
 """
 
 from __future__ import annotations
@@ -20,7 +24,19 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Enum, ForeignKey, Index, SmallInteger, String, Text, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Enum,
+    Float,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, CreatedAtMixin
@@ -105,3 +121,35 @@ class Call(CreatedAtMixin, Base):
     ends_at: Mapped[datetime | None]
     ended_at: Mapped[datetime | None]
     end_reason: Mapped[CallEndReason | None] = mapped_column(_enum(CallEndReason, "end_reason"))
+    # The nudity check runs in this call (D167): calls with strangers only, never between
+    # members with an open match. Set at pairing.
+    checked: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class FlagOutcome(enum.StrEnum):
+    warned = "warned"  # the first time: the person is warned, nothing is kept but this row
+    held = "held"  # after a warning: a report with the frames, Live paused, the profile held
+
+
+class LiveCheckFlag(Base):
+    """The check on `reporter_id`'s device fired on `subject_id`'s video (D167)."""
+
+    __tablename__ = "live_check_flags"
+    __table_args__ = (
+        # One warning and one hold a call, at most, for each person in it.
+        UniqueConstraint("call_id", "subject_id", "outcome"),
+        CheckConstraint("score >= 0 AND score <= 1", name="score_range"),
+        CheckConstraint("outcome = 'held' OR report_id IS NULL", name="report_only_when_held"),
+        Index("ix_live_check_flags_subject_id_created_at", "subject_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    call_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("calls.id", ondelete="CASCADE"))
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Whose device saw it: abuse of the check shows up here.
+    reporter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    outcome: Mapped[FlagOutcome] = mapped_column(_enum(FlagOutcome, "outcome"))
+    # The check's highest score among the frames, as the device reported it.
+    score: Mapped[float] = mapped_column(Float)
+    report_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("reports.id", ondelete="SET NULL"), index=True)
+    created_at: Mapped[datetime]

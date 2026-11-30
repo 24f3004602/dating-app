@@ -46,7 +46,7 @@ from app.modules.matching.service import close_open_match, ordered, pair_lock_ke
 from app.modules.media.models import ModerationState, Photo
 from app.modules.messaging.models import Message
 from app.modules.profiles.models import Profile
-from app.modules.safety.models import Report, ReportReason, ReportStatus
+from app.modules.safety.models import Report, ReportReason, ReportSource, ReportStatus
 from app.modules.safety.schemas import BlockedOut, ReportIn, ReportOut
 from app.ratelimit import Limit
 
@@ -252,7 +252,7 @@ async def my_reports(session: AsyncSession, me: uuid.UUID) -> list[ReportOut]:
         await session.execute(
             select(Report, Profile.display_name)
             .outerjoin(Profile, Profile.user_id == Report.subject_id)
-            .where(Report.reporter_id == me)
+            .where(Report.reporter_id == me, Report.source == ReportSource.member)  # not the check's (D167)
             .order_by(Report.created_at.desc())
             .limit(100)
         )

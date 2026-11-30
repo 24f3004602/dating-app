@@ -8,8 +8,8 @@ from pydantic import AfterValidator, Field, StringConstraints, model_validator
 
 from app.modules.accounts.models import UserStatus
 from app.modules.auth.schemas import Email
-from app.modules.profiles.schemas import PhotoOut, PromptAnswerOut
-from app.modules.safety.models import ActionKind, ReportReason, ReportStatus
+from app.modules.profiles.schemas import PhotoOut, PhotoUrls, PromptAnswerOut
+from app.modules.safety.models import ActionKind, ReportReason, ReportSource, ReportStatus
 from app.schemas import ApiModel
 from app.text import clean_text
 
@@ -40,6 +40,7 @@ class QueueItem(ApiModel):
     subject: SubjectBrief | None = Field(description="None if the account has gone")
     assignee_id: uuid.UUID | None
     open_reports_on_subject: int
+    source: ReportSource = Field(description="live_check: made by Live's nudity check; only an admin can open it")
 
 
 class ActionOut(ApiModel):
@@ -67,6 +68,24 @@ class SubjectDetail(ApiModel):
     reports_on_subject: int
 
 
+class CheckFrameOut(ApiModel):
+    """A still frame Live's nudity check kept (D167). Admins only."""
+
+    position: int
+    urls: PhotoUrls
+    urls_expire_at: datetime
+    taken_at: datetime
+
+
+class CheckFlagOut(ApiModel):
+    """One time Live's nudity check fired on the member's video (D167)."""
+
+    at: datetime
+    outcome: Literal["warned", "held"]
+    score: float = Field(description="The check's highest score, as the device reported it (0 to 1)")
+    call_id: uuid.UUID
+
+
 class ReportDetail(ApiModel):
     id: uuid.UUID
     reason: ReportReason
@@ -87,6 +106,14 @@ class ReportDetail(ApiModel):
     call_seconds: int | None = Field(description="How long that call ran once connected")
     subject: SubjectDetail | None
     history: list[ActionOut] = Field(description="Earlier actions on this account")
+    source: ReportSource = Field(description="live_check: made by Live's nudity check after a warning (D167)")
+    frames: list[CheckFrameOut] | None = Field(
+        description="The check's still frames (admins only, so None for anyone else): compare them with the "
+        "member's photos before deciding; a modified app could send frames that weren't from the call"
+    )
+    check_flags: list[CheckFlagOut] = Field(
+        description="Each time Live's nudity check fired on the member in the last 90 days, newest first"
+    )
 
 
 class ReportActionIn(ApiModel):

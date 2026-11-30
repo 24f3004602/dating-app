@@ -24,7 +24,7 @@ function call(over: Partial<CallOut> = {}): CallOut {
     peer: { user_id: "user-meera", display_name: "Meera", age: 27 },
     limit_s: 60, free: true, offer_sdp: null, answer_sdp: null,
     connected_at: null, ends_at: null, ended_at: null, end_reason: null,
-    server_now: new Date(Date.now()).toISOString(), ...over,
+    server_now: new Date(Date.now()).toISOString(), checked: true, warned: false, ...over,
   }; // prettier-ignore
 }
 

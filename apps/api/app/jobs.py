@@ -44,6 +44,7 @@ def get_job_app() -> procrastinate.App:
     if _job_app is None:
         from app.modules.auth.tasks import blueprint as auth_tasks  # noqa: PLC0415 - tasks import this module
         from app.modules.billing.tasks import blueprint as billing_tasks  # noqa: PLC0415
+        from app.modules.calls.tasks import blueprint as call_tasks  # noqa: PLC0415
         from app.modules.media.tasks import blueprint as media_tasks  # noqa: PLC0415
         from app.modules.moderation.tasks import blueprint as moderation_tasks  # noqa: PLC0415
         from app.modules.notifications.tasks import blueprint as notify_tasks  # noqa: PLC0415
@@ -58,6 +59,7 @@ def get_job_app() -> procrastinate.App:
         app.add_tasks_from(notify_tasks, namespace="notify")
         app.add_tasks_from(photo_check_tasks, namespace="photochecks")
         app.add_tasks_from(billing_tasks, namespace="billing")
+        app.add_tasks_from(call_tasks, namespace="calls")
         app.add_tasks_from(privacy_tasks, namespace="privacy")
         app.add_tasks_from(waitlist_tasks, namespace="waitlist")
         _job_app = app

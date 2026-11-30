@@ -1,21 +1,25 @@
 """/v1/live and /v1/calls: Live, random one-to-one video calls (stage 23, D123).
 
 Realtime: `call.updated` {call_id} goes to the other person whenever a call
-changes (paired, offer, answer, connected, ended): refetch the call.
+changes (paired, offer, answer, connected, ended, or the nudity check warned
+them, D167): refetch the call.
 """
 
 from __future__ import annotations
 
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Form, Request, Response, status
 
 from app.errors import ApiError
 from app.modules.auth.deps import AuthCtx, CurrentSession, DbSession
-from app.modules.calls import service
+from app.modules.calls import check, service
 from app.modules.calls.schemas import (
     CallOut,
     EndIn,
+    FlagForm,
+    FlagOut,
     IceOut,
     IceServerOut,
     LiveOut,
@@ -27,6 +31,7 @@ from app.modules.calls.schemas import (
 )
 from app.openapi import problems
 from app.providers.ice import IceProvider, IceUnavailableError, NoIce
+from app.providers.storage import ObjectStorage
 from app.realtime import RealtimeHub
 
 router = APIRouter(tags=["live"], responses=problems(401, 422, 429))
@@ -161,3 +166,35 @@ async def end(
     out, notify = await service.end(db, ctx.settings, call_id, auth.user.id, reason=body.reason, now=ctx.clock())
     await _tell(request, notify, call_id)
     return out
+
+
+@router.post(
+    "/v1/calls/{call_id}/flag",
+    responses=problems(404, 409),
+    summary="The nudity check fired on the other person's video (D167): a warning, or a hold after one",
+)
+async def flag(
+    call_id: uuid.UUID,
+    form: Annotated[FlagForm, Form()],
+    *,
+    request: Request,
+    auth: CurrentSession,
+    ctx: AuthCtx,
+    db: DbSession,
+) -> FlagOut:
+    await ctx.limiter.hit(check.FLAG_LIMIT, str(auth.user.id))
+    frames = [await f.read(check.FRAME_MAX_BYTES + 1) for f in form.frames]  # 1 to 3: the form's limits
+    storage: ObjectStorage = request.app.state.storage
+    flagged = await check.flag(
+        db,
+        ctx.settings,
+        storage,
+        ctx.jobs,
+        call_id=call_id,
+        me=auth.user.id,
+        score=form.score,
+        frames=frames,
+        now=ctx.clock(),
+    )
+    await _tell(request, flagged.notify, call_id)
+    return flagged.out

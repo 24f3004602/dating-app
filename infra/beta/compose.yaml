@@ -57,6 +57,8 @@ x-app-env: &app-env
   CALLS_ICE: ${CALLS_ICE:-off}
   CLOUDFLARE_TURN_KEY_ID: ${CLOUDFLARE_TURN_KEY_ID:-}
   CLOUDFLARE_TURN_API_TOKEN: ${CLOUDFLARE_TURN_API_TOKEN:-}
+  # Live's nudity check (D167): off until the Live rules and the privacy notice in use describe it.
+  LIVE_CHECK: ${LIVE_CHECK:-false}
   # The plan (D094, D124, D127): nothing sold by default. The Plus pass paid by UPI needs
   # PAYMENTS_BACKEND=upi, the owner's UPI ID and PAYMENTS_LIVE=true (every UPI payment is
   # real money); Razorpay needs the owner's account (test keys only in the beta).

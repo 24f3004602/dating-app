@@ -7,6 +7,11 @@ survives when conversations are purged (stage 12), and they outlive both
 accounts (foreign keys SET NULL): safety records are kept under the
 retention exception (privacy-data-inventory.md). Moderation actions are
 append-only, like the audit log, with no foreign keys.
+
+Live's nudity check (stage 29c, D167) makes reports of its own (`source`
+`live_check`) when it fires again after a warning, with up to 3 still frames
+(`report_frames`): only admins see them, and they are deleted 30 days after the
+decision (90 days after they were taken at the latest).
 """
 
 from __future__ import annotations
@@ -15,7 +20,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, SmallInteger, String, text
+from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, SmallInteger, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, CreatedAtMixin
@@ -43,6 +48,11 @@ class ReportStatus(enum.StrEnum):
     in_review = "in_review"
     actioned = "actioned"
     dismissed = "dismissed"
+
+
+class ReportSource(enum.StrEnum):
+    member = "member"  # a member reported someone
+    live_check = "live_check"  # Live's nudity check fired again after a warning (D167)
 
 
 class Report(CreatedAtMixin, Base):
@@ -73,6 +83,29 @@ class Report(CreatedAtMixin, Base):
     assignee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     resolved_at: Mapped[datetime | None]
     resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
+    # Who made it: a member, or Live's nudity check (D167; then `reporter_id` is the member
+    # whose device saw it, and only admins see or decide it).
+    source: Mapped[ReportSource] = mapped_column(
+        _enum(ReportSource, "source"), server_default=ReportSource.member.value
+    )
+
+
+class ReportFrame(Base):
+    """A still frame the nudity check kept for staff (D167): re-encoded, without metadata, in
+    private storage under a random key, like photos. Only admins see it."""
+
+    __tablename__ = "report_frames"
+    __table_args__ = (
+        UniqueConstraint("report_id", "position"),
+        CheckConstraint("position BETWEEN 1 AND 3", name="position_range"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(SmallInteger)
+    # Random base for the object keys (as photos'); carries no user information.
+    storage_key: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime]
 
 
 class ActionKind(enum.StrEnum):

@@ -669,6 +669,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/calls/{call_id}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The nudity check fired on the other person's video (D167): a warning, or a hold after one */
+        post: operations["flag_v1_calls__call_id__flag_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/calls/{call_id}/ice": {
         parameters: {
             query?: never;
@@ -1580,6 +1597,11 @@ export interface components {
              */
             answer_sdp: string | null;
             /**
+             * Checked
+             * @description The nudity check runs in this call (D167): with strangers only, never between matches
+             */
+            checked: boolean;
+            /**
              * Client Id
              * @description The device of yours that takes this call
              */
@@ -1628,6 +1650,11 @@ export interface components {
              */
             server_now: string;
             state: components["schemas"]["CallState"];
+            /**
+             * Warned
+             * @description The check fired on your video in this call: a warning
+             */
+            warned: boolean;
         };
         /**
          * CallPeer
@@ -1685,6 +1712,51 @@ export interface components {
              */
             id: string;
             state: components["schemas"]["CheckState"];
+        };
+        /**
+         * CheckFlagOut
+         * @description One time Live's nudity check fired on the member's video (D167).
+         */
+        CheckFlagOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Call Id
+             * Format: uuid
+             */
+            call_id: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "warned" | "held";
+            /**
+             * Score
+             * @description The check's highest score, as the device reported it (0 to 1)
+             */
+            score: number;
+        };
+        /**
+         * CheckFrameOut
+         * @description A still frame Live's nudity check kept (D167). Admins only.
+         */
+        CheckFrameOut: {
+            /** Position */
+            position: number;
+            /**
+             * Taken At
+             * Format: date-time
+             */
+            taken_at: string;
+            urls: components["schemas"]["PhotoUrls"];
+            /**
+             * Urls Expire At
+             * Format: date-time
+             */
+            urls_expire_at: string;
         };
         /**
          * CheckState
@@ -1835,6 +1907,27 @@ export interface components {
             message: string;
             /** Type */
             type: string;
+        };
+        /**
+         * FlagForm
+         * @description Multipart: the still frames the check fired on (JPEG, PNG or WebP; 1 to 3, at most 2 MB each)
+         *     and its highest score. Unknown fields are refused.
+         */
+        FlagForm: {
+            /** Frames */
+            frames: string[];
+            /** Score */
+            score: number;
+        };
+        /** FlagOut */
+        FlagOut: {
+            call: components["schemas"]["CallOut"];
+            /**
+             * Outcome
+             * @description warned: the other person was warned, and nothing was kept; held: they had been warned before, so the frames went to our team, the call ended and Live is paused for them
+             * @enum {string}
+             */
+            outcome: "warned" | "held";
         };
         /**
          * Gender
@@ -2068,6 +2161,16 @@ export interface components {
             available: boolean;
             /** @description An open call, on this device or another */
             call: components["schemas"]["CallOut"] | null;
+            /**
+             * Check Hold
+             * @description Held after the check fired again: Live paused and your profile hidden from new people until our team decides (`ready` says on_hold)
+             */
+            check_hold: boolean;
+            /**
+             * Check Warned At
+             * @description When the nudity check last warned you, if that warning still counts: if it fires again, Live pauses and your profile is held for our team (D167)
+             */
+            check_warned_at: string | null;
             /** Free Call Seconds */
             free_call_seconds: number;
             /** Free Calls */
@@ -2764,6 +2867,8 @@ export interface components {
              */
             priority: number;
             reason: components["schemas"]["ReportReason"];
+            /** @description live_check: made by Live's nudity check; only an admin can open it */
+            source: components["schemas"]["ReportSource"];
             status: components["schemas"]["ReportStatus"];
             /** @description None if the account has gone */
             subject: components["schemas"]["SubjectBrief"] | null;
@@ -2851,6 +2956,11 @@ export interface components {
              */
             call_started_at: string | null;
             /**
+             * Check Flags
+             * @description Each time Live's nudity check fired on the member in the last 90 days, newest first
+             */
+            check_flags: components["schemas"]["CheckFlagOut"][];
+            /**
              * Created At
              * Format: date-time
              */
@@ -2862,6 +2972,11 @@ export interface components {
              * @description A copy of the reported message: the only message text staff see
              */
             evidence_text: string | null;
+            /**
+             * Frames
+             * @description The check's still frames (admins only, so None for anyone else): compare them with the member's photos before deciding; a modified app could send frames that weren't from the call
+             */
+            frames: components["schemas"]["CheckFrameOut"][] | null;
             /**
              * History
              * @description Earlier actions on this account
@@ -2888,6 +3003,8 @@ export interface components {
              * @description Pseudonymous: an ID, never the reporter's profile
              */
             reporter_id: string | null;
+            /** @description live_check: made by Live's nudity check after a warning (D167) */
+            source: components["schemas"]["ReportSource"];
             status: components["schemas"]["ReportStatus"];
             subject: components["schemas"]["SubjectDetail"] | null;
         };
@@ -2944,6 +3061,11 @@ export interface components {
          * @enum {string}
          */
         ReportReason: "fake" | "harassment" | "explicit" | "scam" | "underage" | "hate" | "other";
+        /**
+         * ReportSource
+         * @enum {string}
+         */
+        ReportSource: "member" | "live_check";
         /**
          * ReportStatus
          * @enum {string}
@@ -5665,6 +5787,77 @@ export interface operations {
             };
             /** @description Not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Invalid request (`validation_error` lists the fields) or a rule failed (see `code`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ValidationProblem"];
+                };
+            };
+            /** @description Rate limited; see `Retry-After` */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    flag_v1_calls__call_id__flag_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["FlagForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlagOut"];
+                };
+            };
+            /** @description Not signed in, or bad credentials */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

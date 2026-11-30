@@ -269,6 +269,7 @@ Who: **P** public, **M** signed-in member, **Mod** moderator, **Adm** admin.
 - **Pairing:** one transaction under one advisory lock (`pg_advisory_xact_lock(int, int)`, its own key space): the member's open call, readiness, the longest-waiting suitable member, or a queue entry. Eligibility is SQL (`base_available_to`, gender and age both ways, no recent pairing, no hold).
 - **Signalling:** REST plus the realtime hint `call.updated` {call_id}; the apps poll every 1.5 s while connecting and 5 s while live. No trickle ICE.
 - **Clock:** the first `connected` report sets `ends_at`; reads and writes end calls past `ends_at` (plus 5 s) or past the connection timeout; no background job.
+- **The nudity check (stage 29c, D167):** `calls/check.py`; `POST /v1/calls/{id}/flag` (multipart: the score and 1 to 3 frames) from the viewer's device; `calls.checked`, `live_check_flags`, `reports.source`, `report_frames` (migration 0024); the hold is an open report from a call plus `held_by_live_check` in `base_available_to`; hourly `calls:expire_frames`; `LIVE_CHECK` switches it on.
 - **Apps:** `src/calls/` (`session.ts` the controller, `peer.ts` the WebRTC link, `rtc.web.ts` the browser, `rtc.ts` the phone seam), `src/screens/live.tsx`, `src/screens/plan.tsx`; Live is the centre tab.
 
 ## Integration strategy

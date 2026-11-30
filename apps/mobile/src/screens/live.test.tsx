@@ -40,7 +40,8 @@ const live = (over: Record<string, unknown> = {}) => ({
   body: {
     available: true, ready: "ok", rules_version: "2026-11", rules_accepted: true,
     free_calls: 5, free_calls_left: 4, free_call_seconds: 60, plan: false, plan_call_seconds: 600,
-    waiting: false, call: null, lgbtq_labels: false, lgbtq_only: false, ...over,
+    waiting: false, call: null, lgbtq_labels: false, lgbtq_only: false, check_warned_at: null, check_hold: false,
+    ...over,
   },
 }); // prettier-ignore
 
@@ -185,7 +186,7 @@ test("LIVE-APP-15: mute and camera off while waiting; after a free call's minute
   const call = {
     id: "c1", role: "answerer", client_id: "", state: "connecting", peer: { user_id: "u2", display_name: "Rohan", age: 27 },
     limit_s: 60, free: true, offer_sdp: null, answer_sdp: null, connected_at: null, ends_at: null, ended_at: null,
-    end_reason: null, server_now: new Date().toISOString(),
+    end_reason: null, server_now: new Date().toISOString(), checked: true, warned: false,
   }; // prettier-ignore
   let paired = false;
   const { api } = fakeApi({

@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
+from fastapi import UploadFile
 from pydantic import Field, StringConstraints
 
 from app.modules.calls.models import CallEndReason, CallState
@@ -43,6 +44,10 @@ class CallOut(ApiModel):
     ended_at: datetime | None
     end_reason: CallEndReason | None
     server_now: datetime = Field(description="The server's clock, to show the time left correctly")
+    checked: bool = Field(
+        description="The nudity check runs in this call (D167): with strangers only, never between matches"
+    )
+    warned: bool = Field(description="The check fired on your video in this call: a warning")
 
 
 class LiveOut(ApiModel):
@@ -62,6 +67,14 @@ class LiveOut(ApiModel):
     lgbtq_labels: bool = Field(description="Your profile has an LGBTQ+ label, so you can choose lgbtq_only (D161)")
     lgbtq_only: bool = Field(
         description="In Live's LGBTQ+ space: paired only with members who chose it too (while you have a label)"
+    )
+    check_warned_at: datetime | None = Field(
+        description="When the nudity check last warned you, if that warning still counts: if it fires again, "
+        "Live pauses and your profile is held for our team (D167)"
+    )
+    check_hold: bool = Field(
+        description="Held after the check fired again: Live paused and your profile hidden from new people "
+        "until our team decides (`ready` says on_hold)"
     )
 
 
@@ -89,6 +102,22 @@ class SdpIn(ApiModel):
 
 class EndIn(ApiModel):
     reason: Literal["hangup", "next", "failed", "report", "limit"]
+
+
+class FlagForm(ApiModel):
+    """Multipart: the still frames the check fired on (JPEG, PNG or WebP; 1 to 3, at most 2 MB each)
+    and its highest score. Unknown fields are refused."""
+
+    frames: list[UploadFile] = Field(min_length=1, max_length=3)
+    score: float = Field(ge=0, le=1)
+
+
+class FlagOut(ApiModel):
+    outcome: Literal["warned", "held"] = Field(
+        description="warned: the other person was warned, and nothing was kept; held: they had been warned "
+        "before, so the frames went to our team, the call ended and Live is paused for them"
+    )
+    call: CallOut
 
 
 class IceServerOut(ApiModel):

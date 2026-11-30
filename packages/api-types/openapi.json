@@ -310,6 +310,11 @@
             "description": "For the offerer, once the answer is in",
             "title": "Answer Sdp"
           },
+          "checked": {
+            "description": "The nudity check runs in this call (D167): with strangers only, never between matches",
+            "title": "Checked",
+            "type": "boolean"
+          },
           "client_id": {
             "description": "The device of yours that takes this call",
             "title": "Client Id",
@@ -416,6 +421,11 @@
           },
           "state": {
             "$ref": "#/components/schemas/CallState"
+          },
+          "warned": {
+            "description": "The check fired on your video in this call: a warning",
+            "title": "Warned",
+            "type": "boolean"
           }
         },
         "required": [
@@ -432,7 +442,9 @@
           "ends_at",
           "ended_at",
           "end_reason",
-          "server_now"
+          "server_now",
+          "checked",
+          "warned"
         ],
         "title": "CallOut",
         "type": "object"
@@ -548,6 +560,74 @@
           "state"
         ],
         "title": "CheckDecisionOut",
+        "type": "object"
+      },
+      "CheckFlagOut": {
+        "additionalProperties": false,
+        "description": "One time Live's nudity check fired on the member's video (D167).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "warned",
+              "held"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "score": {
+            "description": "The check's highest score, as the device reported it (0 to 1)",
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "outcome",
+          "score",
+          "call_id"
+        ],
+        "title": "CheckFlagOut",
+        "type": "object"
+      },
+      "CheckFrameOut": {
+        "additionalProperties": false,
+        "description": "A still frame Live's nudity check kept (D167). Admins only.",
+        "properties": {
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "taken_at": {
+            "format": "date-time",
+            "title": "Taken At",
+            "type": "string"
+          },
+          "urls": {
+            "$ref": "#/components/schemas/PhotoUrls"
+          },
+          "urls_expire_at": {
+            "format": "date-time",
+            "title": "Urls Expire At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "urls",
+          "urls_expire_at",
+          "taken_at"
+        ],
+        "title": "CheckFrameOut",
         "type": "object"
       },
       "CheckState": {
@@ -891,6 +971,57 @@
           "message"
         ],
         "title": "FieldError",
+        "type": "object"
+      },
+      "FlagForm": {
+        "additionalProperties": false,
+        "description": "Multipart: the still frames the check fired on (JPEG, PNG or WebP; 1 to 3, at most 2 MB each)\nand its highest score. Unknown fields are refused.",
+        "properties": {
+          "frames": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Frames",
+            "type": "array"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "frames",
+          "score"
+        ],
+        "title": "FlagForm",
+        "type": "object"
+      },
+      "FlagOut": {
+        "additionalProperties": false,
+        "properties": {
+          "call": {
+            "$ref": "#/components/schemas/CallOut"
+          },
+          "outcome": {
+            "description": "warned: the other person was warned, and nothing was kept; held: they had been warned before, so the frames went to our team, the call ended and Live is paused for them",
+            "enum": [
+              "warned",
+              "held"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "call"
+        ],
+        "title": "FlagOut",
         "type": "object"
       },
       "Gender": {
@@ -1519,6 +1650,24 @@
             ],
             "description": "An open call, on this device or another"
           },
+          "check_hold": {
+            "description": "Held after the check fired again: Live paused and your profile hidden from new people until our team decides (`ready` says on_hold)",
+            "title": "Check Hold",
+            "type": "boolean"
+          },
+          "check_warned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the nudity check last warned you, if that warning still counts: if it fires again, Live pauses and your profile is held for our team (D167)",
+            "title": "Check Warned At"
+          },
           "free_call_seconds": {
             "title": "Free Call Seconds",
             "type": "integer"
@@ -1590,7 +1739,9 @@
           "waiting",
           "call",
           "lgbtq_labels",
-          "lgbtq_only"
+          "lgbtq_only",
+          "check_warned_at",
+          "check_hold"
         ],
         "title": "LiveOut",
         "type": "object"
@@ -3236,6 +3387,10 @@
           "reason": {
             "$ref": "#/components/schemas/ReportReason"
           },
+          "source": {
+            "$ref": "#/components/schemas/ReportSource",
+            "description": "live_check: made by Live's nudity check; only an admin can open it"
+          },
           "status": {
             "$ref": "#/components/schemas/ReportStatus"
           },
@@ -3260,7 +3415,8 @@
           "created_at",
           "subject",
           "assignee_id",
-          "open_reports_on_subject"
+          "open_reports_on_subject",
+          "source"
         ],
         "title": "QueueItem",
         "type": "object"
@@ -3468,6 +3624,14 @@
             "description": "For a report from a Live call, if its record is kept",
             "title": "Call Started At"
           },
+          "check_flags": {
+            "description": "Each time Live's nudity check fired on the member in the last 90 days, newest first",
+            "items": {
+              "$ref": "#/components/schemas/CheckFlagOut"
+            },
+            "title": "Check Flags",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3495,6 +3659,21 @@
             ],
             "description": "A copy of the reported message: the only message text staff see",
             "title": "Evidence Text"
+          },
+          "frames": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CheckFrameOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The check's still frames (admins only, so None for anyone else): compare them with the member's photos before deciding; a modified app could send frames that weren't from the call",
+            "title": "Frames"
           },
           "history": {
             "description": "Earlier actions on this account",
@@ -3548,6 +3727,10 @@
             "description": "Pseudonymous: an ID, never the reporter's profile",
             "title": "Reporter Id"
           },
+          "source": {
+            "$ref": "#/components/schemas/ReportSource",
+            "description": "live_check: made by Live's nudity check after a warning (D167)"
+          },
           "status": {
             "$ref": "#/components/schemas/ReportStatus"
           },
@@ -3578,7 +3761,10 @@
           "call_started_at",
           "call_seconds",
           "subject",
-          "history"
+          "history",
+          "source",
+          "frames",
+          "check_flags"
         ],
         "title": "ReportDetail",
         "type": "object"
@@ -3721,6 +3907,14 @@
           "other"
         ],
         "title": "ReportReason",
+        "type": "string"
+      },
+      "ReportSource": {
+        "enum": [
+          "member",
+          "live_check"
+        ],
+        "title": "ReportSource",
         "type": "string"
       },
       "ReportStatus": {
@@ -7577,6 +7771,99 @@
           }
         },
         "summary": "Hang up (or move on, or report)",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/v1/calls/{call_id}/flag": {
+      "post": {
+        "operationId": "flag_v1_calls__call_id__flag_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FlagForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not signed in, or bad credentials"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            },
+            "description": "Invalid request (`validation_error` lists the fields) or a rule failed (see `code`)"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rate limited; see `Retry-After`"
+          }
+        },
+        "summary": "The nudity check fired on the other person's video (D167): a warning, or a hold after one",
         "tags": [
           "live"
         ]

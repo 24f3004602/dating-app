@@ -53,3 +53,10 @@ FINISHED_JOB_HOURS = 30 * 24
 
 # A selfie for the blue tick that nobody decided on (D164); decided ones go at the decision.
 UNDECIDED_SELFIE = timedelta(days=14)
+
+# Live's nudity check (D167): the still frames kept for a hold go this long after staff
+# decide, and this long after they were taken whatever happens. A warning keeps no frames;
+# its record goes with the call's (CALL_RECORD), and only warnings this recent count.
+CHECK_FRAMES = timedelta(days=30)
+CHECK_FRAMES_MAX = timedelta(days=90)
+CHECK_WARNING = timedelta(days=90)

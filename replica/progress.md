@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-11-25
+Updated: 2026-11-30
 
 Kept short (CLAUDE.md). Each stage's full status and build logs up to 2026-11-24 are in git history (`git log -p -- replica/progress.md`); evidence is in `test-plan.md` (Results), decisions in `decision-log.md`, bugs in `bugs.md`.
 
@@ -19,8 +19,9 @@ The owner's request of 2026-11-25: all of India instead of Delhi NCR; a blue tic
 - **29b-2 in CI:** green on `e9c8bd2` (api 483 passed; mobile: app 262, website 48, e2e 27/27 with E2E-26).
 - **29b-3, the blue tick in the app (D165): built and tested; not released.** You's row to its own screen (a gesture, the front camera, each state in plain words); the tick, a new blue with its words, under the name on cards, profiles and your own card; your labels add "Photo verified" beside "Identity not checked". Checks: contrast 39 pairs; website 48; app 270 and `tsc`; 7 mutants caught.
 - **29e-2, the blue tick in the documents (D166): written and tested.** The unreleased `beta-2026-11-26` now covers the selfie (camera, gesture, compared by eye, deleted at the decision or after 14 days, the record kept with the account) and the terms' rules for it. Website 48.
-- **Release of 29a and 29b** (the owner's go): Hindi row 71 reviewed first; API (migrations 0020-0023), website, web app and a new APK together, the documents dated for the release day.
-- **Next: 29c,** the nudity check in Live calls with strangers (web app).
+- **Release of 29a and 29b** (the owner's go): Hindi row 71 reviewed first; API (migrations 0020-0024; 0024's nudity check stays off without `LIVE_CHECK`), website, web app and a new APK together, the documents dated for the release day.
+- **29c-1, the nudity check's API (D167): built and tested here; not released.** The viewer's device checks the other person's video (calls with strangers only) and, when it fires, sends its score and up to 3 frames: the first time a warning (nothing kept); again, 15 s or more later, a hold: a report of the check's own with the frames (admins only; deleted 30 days after the decision, 90 at most), the call ended, the operator alerted, Live paused and the profile shown to nobody new until an admin decides (a ban, or dismissed: the warnings clear). Off on any server until `LIVE_CHECK=true` (so `main` stays releasable before the documents describe it). Migration 0024, `POST /v1/calls/{id}/flag`, hourly `calls:expire_frames`. Checks here: API 492 passed (LIVE-CHECK-1..9 new), ruff, format and mypy clean, the OpenAPI types regenerated; app `tsc` and its 4 affected suites (36 passed); 25 mutants caught.
+- **Next: 29c-2,** the console's page for the check's reports (frames for admins); then 29c-3, the model and the screens in the web app.
 
 ## Stage 28, the free launch (D151, D152): live
 

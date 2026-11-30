@@ -4,8 +4,9 @@ Filters run before ranking, in SQL:
 - availability ("hard" rules, re-checked every time a set is read, so a
   block, pause, suspension or photo removal takes effect at once): active
   account, not leaving, a profile visible to everyone, not paused, at least
-  2 approved photos, no block in either direction, the candidate has not
-  passed on the viewer, the viewer has not already acted on the candidate;
+  2 approved photos, no block in either direction, not held by Live's nudity
+  check (D167), the candidate has not passed on the viewer, the viewer has
+  not already acted on the candidate;
 - matching (applied when the set is built): gender both ways, age both
   ways, compatible intents, and distance both ways on area centroids.
 Then the deterministic ranking (rules.py) picks at most `discovery_set_size`.
@@ -33,6 +34,7 @@ from app.modules.media.models import ModerationState, Photo
 from app.modules.media.service import MIN_APPROVED_FOR_DISCOVERY
 from app.modules.profiles.models import Area, Profile, ProfilePrompt, Visibility
 from app.modules.profiles.service import public_profile
+from app.modules.safety.models import Report, ReportSource, ReportStatus
 from app.providers.storage import ObjectStorage
 from app.ratelimit import Limit
 
@@ -77,14 +79,26 @@ async def approved_photo_count(session: AsyncSession, user_id: uuid.UUID) -> int
     return int((await session.execute(select(_approved_photos(user_id)))).scalar_one())
 
 
+def held_by_live_check(user_id: Any) -> ColumnElement[bool]:
+    """Held after Live's nudity check fired again (D167): an open report the check made. Until staff
+    decide, the member is shown to nobody new (no introductions, likes or Live); matches go on."""
+    return exists().where(
+        Report.subject_id == user_id,
+        Report.source == ReportSource.live_check,
+        Report.status.in_((ReportStatus.open, ReportStatus.in_review)),
+    )
+
+
 def base_available_to(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
     """Rules for showing a member (the User row) to `viewer_id` anywhere:
-    not the viewer, active, not leaving, 2+ approved photos, no block either way."""
+    not the viewer, active, not leaving, 2+ approved photos, no block either way,
+    not held by Live's nudity check."""
     return [
         User.id != viewer_id,
         User.status == UserStatus.active,
         User.deletion_requested_at.is_(None),
         _approved_photos(User.id) >= MIN_APPROVED_FOR_DISCOVERY,
+        ~held_by_live_check(User.id),
         ~exists().where(
             or_(
                 and_(Block.blocker_id == viewer_id, Block.blocked_id == User.id),

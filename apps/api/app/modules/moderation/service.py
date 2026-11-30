@@ -22,6 +22,11 @@ holds the photo it names (safety.service). Removing the photo rejects it;
 dismissing the report gives it back, unless another open report of that kind
 still holds it; any other action leaves it held, first in the photo queue,
 where approving or rejecting it ends the hold.
+
+Live's nudity check (stage 29c, D167) makes reports of its own with up to 3
+still frames: only admins open or decide them, and only admins see frames
+(each view audited with how many). Every report shows the check's firings on
+the member in the last 90 days.
 """
 
 from __future__ import annotations
@@ -39,7 +44,7 @@ from app.modules.accounts.models import User, UserRole, UserStatus
 from app.modules.audit.models import AuditLog
 from app.modules.audit.service import record
 from app.modules.auth.service import age_on, local_today, revoke_all_sessions
-from app.modules.calls.models import Call
+from app.modules.calls.models import Call, LiveCheckFlag
 from app.modules.calls.service import end_all_for as end_calls_for
 from app.modules.discovery.models import Match, MatchCloseReason
 from app.modules.matching.service import close_all_open_matches
@@ -50,6 +55,8 @@ from app.modules.moderation import emails
 from app.modules.moderation.schemas import (
     ActionOut,
     AuditEntryOut,
+    CheckFlagOut,
+    CheckFrameOut,
     MemberSearchIn,
     PendingPhoto,
     QueueItem,
@@ -59,12 +66,22 @@ from app.modules.moderation.schemas import (
 )
 from app.modules.notifications.models import NoticeKind
 from app.modules.notifications.service import add_notice
+from app.modules.privacy import retention
 from app.modules.profiles.models import Profile
+from app.modules.profiles.schemas import PhotoUrls
 from app.modules.profiles.service import prompt_answers
-from app.modules.safety.models import ActionKind, ModerationAction, Report, ReportReason, ReportStatus
+from app.modules.safety.models import (
+    ActionKind,
+    ModerationAction,
+    Report,
+    ReportFrame,
+    ReportReason,
+    ReportSource,
+    ReportStatus,
+)
 from app.modules.safety.service import HOLD_REASONS, URGENT_REASONS, report_about
 from app.providers.email import EmailSender
-from app.providers.storage import ObjectStorage
+from app.providers.storage import ObjectStorage, photo_keys
 from app.ratelimit import Limit
 
 ACTIVE = (ReportStatus.open, ReportStatus.in_review)
@@ -114,9 +131,12 @@ async def _check_target(session: AsyncSession, staff: User, target_id: uuid.UUID
 
 
 async def _guard_report(session: AsyncSession, staff: User, r: Report) -> None:
-    """No one handles reports about themselves; reports about staff need an admin."""
+    """No one handles reports about themselves; reports about staff, and the nudity check's (whose
+    frames only admins see, D167), need an admin."""
     if r.subject_id == staff.id:
         raise ApiError(403, "own_account", "Staff can't handle reports about themselves.")
+    if r.source is ReportSource.live_check and staff.role is not UserRole.admin:
+        raise ApiError(403, "admin_only", "Only an admin can handle the nudity check's reports.")
     subject = await session.get(User, r.subject_id) if r.subject_id else None
     if subject is not None and subject.role is not UserRole.member and staff.role is not UserRole.admin:
         raise ApiError(403, "admin_only", "Only an admin can handle reports about staff.")
@@ -174,6 +194,7 @@ async def queue(session: AsyncSession, staff: User, status: ReportStatus | None,
                 subject=subject,
                 assignee_id=r.assignee_id,
                 open_reports_on_subject=await _open_reports_on(session, r.subject_id) if r.subject_id else 0,
+                source=r.source,
             )
         )
     record(session, "admin.queue_viewed", actor=staff.id, count=len(out))
@@ -282,7 +303,20 @@ async def report_detail(
     if r.status is ReportStatus.open:
         r.status = ReportStatus.in_review
         r.assignee_id = staff.id
-    record(session, "admin.report_viewed", actor=staff.id, target_type="report", target_id=r.id)
+    # Only admins see the check's frames (the guard lets nobody else open its reports).
+    kept = (
+        list(
+            (
+                await session.execute(
+                    select(ReportFrame).where(ReportFrame.report_id == r.id).order_by(ReportFrame.position)
+                )
+            ).scalars()
+        )
+        if staff.role is UserRole.admin
+        else []
+    )
+    seen = {"frames": len(kept)} if kept else {}
+    record(session, "admin.report_viewed", actor=staff.id, target_type="report", target_id=r.id, **seen)
     await session.commit()
     photo = await session.get(Photo, r.photo_id) if r.photo_id else None
     message = await session.get(Message, r.message_id) if r.message_id else None
@@ -305,7 +339,34 @@ async def report_detail(
         call_seconds=round(ran.total_seconds()) if ran is not None else None,
         subject=await _subject_detail(session, settings, storage, r.subject_id, now) if r.subject_id else None,
         history=await _history(session, r.subject_id),
+        source=r.source,
+        frames=[_frame_out(f, storage, now) for f in kept] if staff.role is UserRole.admin else None,
+        check_flags=await _check_flags(session, r.subject_id, now),
     )
+
+
+def _frame_out(frame: ReportFrame, storage: ObjectStorage, now: datetime) -> CheckFrameOut:
+    keys = photo_keys(frame.storage_key)
+    large, expires = storage.signed_url(keys["large"], now)
+    small, _ = storage.signed_url(keys["small"], now)
+    return CheckFrameOut(
+        position=frame.position, urls=PhotoUrls(large=large, small=small), urls_expire_at=expires,
+        taken_at=frame.created_at,
+    )  # fmt: skip
+
+
+async def _check_flags(session: AsyncSession, user_id: uuid.UUID | None, now: datetime) -> list[CheckFlagOut]:
+    if user_id is None:
+        return []
+    rows = (
+        await session.execute(
+            select(LiveCheckFlag)
+            .where(LiveCheckFlag.subject_id == user_id, LiveCheckFlag.created_at >= now - retention.CHECK_WARNING)
+            .order_by(LiveCheckFlag.created_at.desc())
+            .limit(50)
+        )
+    ).scalars()
+    return [CheckFlagOut(at=f.created_at, outcome=f.outcome.value, score=f.score, call_id=f.call_id) for f in rows]
 
 
 async def _apply_account(
