@@ -170,8 +170,9 @@ export default async function Privacy() {
         <li>
           <strong>The nudity check</strong>: in calls with strangers, never between matches, the
           other person&apos;s app looks at your video for nudity about once a second, with an
-          open-source model (nsfwjs&apos;s) on their own device. For now only the web app does this,
-          not the Android app. Nothing it looks at leaves their device unless it fires. When it
+          open-source model (nsfwjs&apos;s) on their own device. The web app and the latest Android
+          app do this; older versions of the Android app don&apos;t. Nothing it looks at leaves
+          their device unless it fires. When it
           fires, it covers your video for them and sends us its score with up to 3 still frames from
           the call. The first time, we warn you in the call, keep a record of the warning (when,
           which call and the score) and drop the frames without storing them. If it fires again
@@ -180,8 +181,8 @@ export default async function Privacy() {
           looked. Only admins see the frames, and we delete them{" "}
           {span(D.checkFramesDays, "day")} after deciding, or {span(D.checkFramesMaxDays, "day")} after the call at the latest. The
           check can make mistakes: a person decides, never the check alone, and if our team finds
-          it was wrong, your earlier warnings stop counting. If you use the web app, it runs the
-          same check on the people you meet.
+          it was wrong, your earlier warnings stop counting. Your own app runs the same check on the
+          people you meet.
         </li>
         <li>
           <strong>What we keep</strong>: that you accepted the Live rules, and when; how many of
