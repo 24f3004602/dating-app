@@ -3720,6 +3720,17 @@
           "reason": {
             "$ref": "#/components/schemas/ReportReason"
           },
+          "reporter_check_record": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReporterCheckRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the check's reports: how the device that sent the frames has fired (None otherwise)"
+          },
           "reporter_id": {
             "anyOf": [
               {
@@ -3770,7 +3781,8 @@
           "history",
           "source",
           "frames",
-          "check_flags"
+          "check_flags",
+          "reporter_check_record"
         ],
         "title": "ReportDetail",
         "type": "object"
@@ -3932,6 +3944,28 @@
         ],
         "title": "ReportStatus",
         "type": "string"
+      },
+      "ReporterCheckRecord": {
+        "additionalProperties": false,
+        "description": "How the device behind one of the check's reports has fired (D167): a device whose holds keep being\ndismissed may be making mistakes, or sending pictures that weren't from its calls.",
+        "properties": {
+          "dismissed": {
+            "description": "Holds from their device that our team dismissed (while still linked to them)",
+            "title": "Dismissed",
+            "type": "integer"
+          },
+          "flags": {
+            "description": "Firings this member's device reported in the last 90 days",
+            "title": "Flags",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "flags",
+          "dismissed"
+        ],
+        "title": "ReporterCheckRecord",
+        "type": "object"
       },
       "RulesIn": {
         "additionalProperties": false,

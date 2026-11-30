@@ -3003,6 +3003,8 @@ export interface components {
             /** Priority */
             priority: number;
             reason: components["schemas"]["ReportReason"];
+            /** @description For the check's reports: how the device that sent the frames has fired (None otherwise) */
+            reporter_check_record: components["schemas"]["ReporterCheckRecord"] | null;
             /**
              * Reporter Id
              * @description Pseudonymous: an ID, never the reporter's profile
@@ -3076,6 +3078,23 @@ export interface components {
          * @enum {string}
          */
         ReportStatus: "open" | "in_review" | "actioned" | "dismissed";
+        /**
+         * ReporterCheckRecord
+         * @description How the device behind one of the check's reports has fired (D167): a device whose holds keep being
+         *     dismissed may be making mistakes, or sending pictures that weren't from its calls.
+         */
+        ReporterCheckRecord: {
+            /**
+             * Dismissed
+             * @description Holds from their device that our team dismissed (while still linked to them)
+             */
+            dismissed: number;
+            /**
+             * Flags
+             * @description Firings this member's device reported in the last 90 days
+             */
+            flags: number;
+        };
         /** RulesIn */
         RulesIn: {
             /**
