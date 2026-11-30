@@ -36,6 +36,10 @@ export default async function Privacy() {
           You can ask for a blue tick: our team compares a selfie of you with your photos, and the
           selfie is deleted once they&apos;ve decided.
         </li>
+        <li>
+          In Live calls with strangers, the other person&apos;s app can check your video for
+          nudity. Below we say what it looks at, what it sends us and what we keep.
+        </li>
       </ul>
 
       <h2>Who we are</h2>
@@ -164,9 +168,25 @@ export default async function Privacy() {
           other did.
         </li>
         <li>
+          <strong>The nudity check</strong>: in calls with strangers, never between matches, the
+          other person&apos;s app looks at your video for nudity about once a second, with an
+          open-source model (nsfwjs&apos;s) on their own device. For now only the web app does this,
+          not the Android app. Nothing it looks at leaves their device unless it fires. When it
+          fires, it covers your video for them and sends us its score with up to 3 still frames from
+          the call. The first time, we warn you in the call, keep a record of the warning (when,
+          which call and the score) and drop the frames without storing them. If it fires again
+          within {span(D.checkWarningDays, "day")} of a warning, we keep the frames: the call ends,
+          Live pauses for you and your profile isn&apos;t shown to anyone new until our team has
+          looked. Only admins see the frames, and we delete them{" "}
+          {span(D.checkFramesDays, "day")} after deciding, or {span(D.checkFramesMaxDays, "day")} after the call at the latest. The
+          check can make mistakes: a person decides, never the check alone, and if our team finds
+          it was wrong, your earlier warnings stop counting. If you use the web app, it runs the
+          same check on the people you meet.
+        </li>
+        <li>
           <strong>What we keep</strong>: that you accepted the Live rules, and when; how many of
           your free calls you&apos;ve used; whether you chose the LGBTQ+ space; and for each call, who was paired with whom, when, how
-          long it lasted and how it ended, for {span(D.callRecordDays, "day")}, or longer only while a
+          long it lasted, how it ended and any warning or hold from the nudity check, for {span(D.callRecordDays, "day")}, or longer only while a
           report names the call. The technical details the two devices exchange to connect pass through our server
           and are deleted when the call ends. While you wait to be paired, we note that
           you&apos;re waiting, deleted within {span(D.queueHours, "hour")}.
@@ -248,7 +268,9 @@ export default async function Privacy() {
           is hidden from everyone but you at once, until the team decides; if they find nothing
           wrong, it comes back. Staff see a message only when someone reports it, and the console
           never shows them your email address or your LGBTQ+ labels. They see a selfie only when you
-          ask for the blue tick, beside your photos, until they decide. To act on a complaint sent by email, they can find an account by
+          ask for the blue tick, beside your photos, until they decide. Admins see still frames from a
+          Live call only when the nudity check fired on you again after a warning, until they decide;
+          moderators never do. To act on a complaint sent by email, they can find an account by
           its email address, or by the name and age its profile shows; each search is recorded,
           but not what was searched for. Staff sign in with a password and a second code, and what
           they open is recorded.

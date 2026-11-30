@@ -28,6 +28,7 @@ export default async function Terms() {
         </li>
         <li>Live keeps to the distance you or the other person chose.</li>
         <li>The blue tick: what it means, and that the selfie for it must be you, taken now.</li>
+        <li>Live&apos;s nudity check: what it does in calls with strangers, and what follows if it fires.</li>
       </ul>
 
       <p>
@@ -104,6 +105,10 @@ export default async function Terms() {
         </li>
         <li>add an LGBTQ+ label that doesn&apos;t describe you, for example to get into Live&apos;s LGBTQ+ space;</li>
         <li>send a selfie of anyone but you, or an old one, to get a blue tick;</li>
+        <li>
+          change the app to send us pictures that weren&apos;t from your call as if Live&apos;s nudity
+          check had taken them;
+        </li>
         <li>try to break, overload or get around the app&apos;s protections.</li>
       </ul>
       <p>Block or report anyone who makes you uncomfortable; people read every report.</p>
@@ -153,6 +158,13 @@ export default async function Terms() {
         <li>
           Keep your clothes on and be kind: no nudity, sexual acts, hate or harassment. Don&apos;t
           record, screenshot or share anyone&apos;s call.
+        </li>
+        <li>
+          In calls with strangers, the other person&apos;s app may check your video for nudity. If
+          it sees some, it covers your video and you&apos;re warned. If it happens again, the call
+          ends, Live pauses and your profile isn&apos;t shown to anyone new while our team looks at
+          still frames from the call. If they confirm it, we ban the account. The check can make
+          mistakes, so a person always decides.
         </li>
         <li>
           A report ends the call at once, and the person reported can&apos;t use Live until our

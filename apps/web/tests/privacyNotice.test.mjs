@@ -34,6 +34,9 @@ test("PRIV-DOC-1: the notice's other periods are the API's own", () => {
   assert.equal(DELETION.waitlistLinkDays, days.WAITLIST_UNSENT);
   assert.equal(DELETION.waitlistAfterOpeningDays, days.WAITLIST_AFTER_OPENING);
   assert.equal(DELETION.undecidedSelfieDays, days.UNDECIDED_SELFIE); // D164
+  assert.equal(DELETION.checkFramesDays, days.CHECK_FRAMES); // D167
+  assert.equal(DELETION.checkFramesMaxDays, days.CHECK_FRAMES_MAX);
+  assert.equal(DELETION.checkWarningDays, days.CHECK_WARNING);
   assert.equal(DELETION.waitlistMaxYears * 365, days.WAITLIST_MAX);
   // A session's life: the API's default, which the beta doesn't change.
   assert.match(read("apps/api/app/config.py"), new RegExp(`session_ttl_days: int = Field\\(default=${DELETION.sessionDays},`));
@@ -51,7 +54,8 @@ test("PRIV-DOC-2: the privacy notice types no period of its own; each comes from
     "graceDays", "reportHoldDays", "recordYears", "reporterLinkDays", "reportYears", "auditYears", "paymentYears",
     "unconfirmedDays", "backupDays", "driveTrashDays", "securityLogYears", "bannedDays", "closedChatDays",
     "callRecordDays", "queueHours", "unpaidPaymentDays", "sessionDays", "waitlistLinkDays",
-    "waitlistAfterOpeningDays", "waitlistMaxYears", "testEndDays", "undecidedSelfieDays",
+    "waitlistAfterOpeningDays", "waitlistMaxYears", "testEndDays", "undecidedSelfieDays", "checkFramesDays",
+    "checkFramesMaxDays", "checkWarningDays",
   ]) {
     assert.match(page, new RegExp(`\\{(span\\()?D\\.${key}\\b`), key);
   }

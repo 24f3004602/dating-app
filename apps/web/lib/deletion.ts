@@ -52,6 +52,12 @@ export const DELETION = {
   waitlistMaxYears: 1,
   /** A selfie for the blue tick nobody decided on (D164); a decided one goes at the decision. */
   undecidedSelfieDays: 14,
+  /** Live's nudity check (D167): a hold's still frames go this long after the decision, */
+  checkFramesDays: 30,
+  /** and this long after the call whatever happens; */
+  checkFramesMaxDays: 90,
+  /** a warning counts this long. */
+  checkWarningDays: 90,
   /** Not the code's but a promise (D096): when the test ends, everything goes within this. */
   testEndDays: 30,
 } as const;
