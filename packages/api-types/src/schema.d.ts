@@ -3078,6 +3078,12 @@ export interface components {
         ReportStatus: "open" | "in_review" | "actioned" | "dismissed";
         /** RulesIn */
         RulesIn: {
+            /**
+             * Check Rule
+             * @description The app showed the nudity check's rule (D168). Apps that can't show it (built before it) don't send this, and can't accept the rules that include it.
+             * @default false
+             */
+            check_rule: boolean;
             /** Version */
             version: string;
         };

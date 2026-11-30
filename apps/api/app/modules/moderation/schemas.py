@@ -86,6 +86,14 @@ class CheckFlagOut(ApiModel):
     call_id: uuid.UUID
 
 
+class ReporterCheckRecord(ApiModel):
+    """How the device behind one of the check's reports has fired (D167): a device whose holds keep being
+    dismissed may be making mistakes, or sending pictures that weren't from its calls."""
+
+    flags: int = Field(description="Firings this member's device reported in the last 90 days")
+    dismissed: int = Field(description="Holds from their device that our team dismissed (while still linked to them)")
+
+
 class ReportDetail(ApiModel):
     id: uuid.UUID
     reason: ReportReason
@@ -113,6 +121,9 @@ class ReportDetail(ApiModel):
     )
     check_flags: list[CheckFlagOut] = Field(
         description="Each time Live's nudity check fired on the member in the last 90 days, newest first"
+    )
+    reporter_check_record: ReporterCheckRecord | None = Field(
+        description="For the check's reports: how the device that sent the frames has fired (None otherwise)"
     )
 
 

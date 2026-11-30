@@ -23,11 +23,13 @@ export function useLive({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: liveKeys.live, queryFn: () => unwrap(api.GET("/v1/live")), enabled });
 }
 
+/** Accept the rules shown: `checkRule` when they included the nudity check's (D168). */
 export function useAcceptLiveRules() {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (version: string) => unwrap(api.PUT("/v1/live/rules", { body: { version } })),
+    mutationFn: ({ version, checkRule }: { version: string; checkRule: boolean }) =>
+      unwrap(api.PUT("/v1/live/rules", { body: { version, check_rule: checkRule } })),
     onSuccess: (live) => qc.setQueryData(liveKeys.live, live),
   });
 }

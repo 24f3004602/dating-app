@@ -61,6 +61,7 @@ from app.modules.moderation.schemas import (
     PendingPhoto,
     QueueItem,
     ReportDetail,
+    ReporterCheckRecord,
     SubjectBrief,
     SubjectDetail,
 )
@@ -342,6 +343,11 @@ async def report_detail(
         source=r.source,
         frames=[_frame_out(f, storage, now) for f in kept] if staff.role is UserRole.admin else None,
         check_flags=await _check_flags(session, r.subject_id, now),
+        reporter_check_record=(
+            await _reporter_record(session, r.reporter_id, now)
+            if r.source is ReportSource.live_check and r.reporter_id
+            else None
+        ),
     )
 
 
@@ -353,6 +359,24 @@ def _frame_out(frame: ReportFrame, storage: ObjectStorage, now: datetime) -> Che
         position=frame.position, urls=PhotoUrls(large=large, small=small), urls_expire_at=expires,
         taken_at=frame.created_at,
     )  # fmt: skip
+
+
+async def _reporter_record(session: AsyncSession, reporter_id: uuid.UUID, now: datetime) -> ReporterCheckRecord:
+    flags = await session.scalar(
+        select(func.count())
+        .select_from(LiveCheckFlag)
+        .where(LiveCheckFlag.reporter_id == reporter_id, LiveCheckFlag.created_at >= now - retention.CHECK_WARNING)
+    )
+    dismissed = await session.scalar(
+        select(func.count())
+        .select_from(Report)
+        .where(
+            Report.reporter_id == reporter_id,
+            Report.source == ReportSource.live_check,
+            Report.status == ReportStatus.dismissed,
+        )
+    )
+    return ReporterCheckRecord(flags=int(flags or 0), dismissed=int(dismissed or 0))
 
 
 async def _check_flags(session: AsyncSession, user_id: uuid.UUID | None, now: datetime) -> list[CheckFlagOut]:

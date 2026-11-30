@@ -530,6 +530,8 @@ export const en = {
     account_exists: "An account with this email address exists now. Continue with Google again.",
     signup_unavailable: "An account can't be made with this address. Contact support.",
     not_invited: "Sign-up is by invitation for now.",
+    live_rules_changed: "The Live rules have changed. Please read them again.",
+    live_app_update: "Update the app to read the new Live rules.",
   },
   // Live: random one-to-one video calls (stage 23, D123).
   live: {

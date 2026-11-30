@@ -75,7 +75,7 @@ test("LIVE-APP-8: the rules come first, then Start", async () => {
   expect(screen.queryByRole("button", { name: t.live.start })).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: t.live.agree }));
   expect(await screen.findByRole("button", { name: t.live.start })).toBeTruthy();
-  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ version: "2026-11" });
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ version: "2026-11", check_rule: false });
   expect(screen.getByText(fill(t.live.freeLeft, { n: 4, total: 5 }))).toBeTruthy();
   expect(screen.getByText(t.live.relayNote)).toBeTruthy();
 });
@@ -238,7 +238,7 @@ test("LIVE-CHECK-APP-5: while the server runs the check, the rules say so and it
   expect(await screen.findByText(`${t.live.rules.length + 1}. ${t.live.checkRule}`)).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: t.live.agree }));
   expect(await screen.findByRole("button", { name: t.live.start })).toBeTruthy();
-  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ version: "2026-12" });
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ version: "2026-12", check_rule: true }); // it showed the rule
 });
 
 const WARNED_AT = "2026-11-30T09:00:00Z";

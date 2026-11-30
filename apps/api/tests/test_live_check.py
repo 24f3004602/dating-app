@@ -292,7 +292,8 @@ async def test_a_warning_counts_for_90_days_and_a_late_firing_still_holds(
 
 async def test_the_live_rules_follow_the_switch(app: FastAPI, client: AsyncClient, db: Db, now: datetime) -> None:
     """LIVE-CHECK-10: while the check runs, Live at a glance says so and asks for the rules that
-    describe it; members who accepted the rules without it accept again; off, the old rules."""
+    describe it; members who accepted the rules without it accept again, from an app that showed the
+    check's rule (an older one can't); off, the old rules."""
     earlier = await woman(app, db, now, rules=False)
     await add(db, CallMember(user_id=earlier.id, rules_version=RULES_VERSION, rules_accepted_at=now))
     live = (await client.get("/v1/live", headers=earlier.headers)).json()
@@ -302,7 +303,12 @@ async def test_the_live_rules_follow_the_switch(app: FastAPI, client: AsyncClien
     stale = await client.put("/v1/live/rules", json={"version": RULES_VERSION}, headers=earlier.headers)
     assert (stale.status_code, stale.json()["code"]) == (409, "live_rules_changed")
     assert (await join(client, earlier)).json()["code"] == "live_rules"
-    ok = await client.put("/v1/live/rules", json={"version": RULES_VERSION_CHECKED}, headers=earlier.headers)
+    # An app built before the check's rule echoes the version without showing that rule.
+    unseen = await client.put("/v1/live/rules", json={"version": RULES_VERSION_CHECKED}, headers=earlier.headers)
+    assert (unseen.status_code, unseen.json()["code"]) == (409, "live_app_update")
+    ok = await client.put(
+        "/v1/live/rules", json={"version": RULES_VERSION_CHECKED, "check_rule": True}, headers=earlier.headers
+    )
     assert (ok.json()["ready"], ok.json()["rules_accepted"]) == ("ok", True)
 
     app.state.auth = dataclasses.replace(
@@ -407,6 +413,7 @@ async def test_only_admins_see_the_frames_and_decide(
     shown = await client.get(detail["frames"][0]["urls"]["large"])
     assert (shown.status_code, shown.headers["content-type"]) == (200, "image/jpeg")
     assert [(f["outcome"], f["score"]) for f in detail["check_flags"]] == [("held", 0.97), ("warned", 0.97)]
+    assert detail["reporter_check_record"] == {"flags": 2, "dismissed": 0}  # Meera's device so far
     assert [a.details.get("frames") for a in await audits(db, "admin.report_viewed")] == [3]
 
     # A member's report shows the firings too, but never frames.
@@ -417,6 +424,7 @@ async def test_only_admins_see_the_frames_and_decide(
     ).json()
     theirs = (await client.get(f"/v1/admin/reports/{other['id']}", headers=moderator.headers)).json()
     assert (theirs["source"], theirs["frames"], len(theirs["check_flags"])) == ("member", None, 2)
+    assert theirs["reporter_check_record"] is None  # a member's report: no device behind it
     await client.post(f"/v1/admin/reports/{other['id']}/actions", json={"action": "dismiss"}, headers=moderator.headers)
 
     # Dismissed: the hold ends, and the warning before it no longer counts.
@@ -431,8 +439,17 @@ async def test_only_admins_see_the_frames_and_decide(
     cid = await live_call(client, asha, kabir)
     assert (await flag(client, asha, cid)).json()["outcome"] == "warned"
 
-    # Again, and confirmed: banned.
+    # Meera's device, held once and dismissed, holds someone else: the admin sees its record.
+    raj = await man(app, db, now)
+    other_call = await live_call(client, meera, raj)
+    assert (await flag(client, meera, other_call)).json()["outcome"] == "warned"
     clock.advance(seconds=16)
+    assert (await flag(client, meera, other_call)).json()["outcome"] == "held"
+    raj_report = await check_report(db, raj)
+    record = (await client.get(f"/v1/admin/reports/{raj_report.id}", headers=admin.headers)).json()
+    assert record["reporter_check_record"] == {"flags": 4, "dismissed": 1}
+
+    # Kabir again, and confirmed: banned.
     assert (await flag(client, asha, cid)).json()["outcome"] == "held"
     again = await check_report(db, kabir)
     banned = await client.post(

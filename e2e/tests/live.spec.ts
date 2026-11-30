@@ -85,6 +85,15 @@ test("two people meet on Live, like each other, and a report pauses Live for the
     await expect(asha.getByText("Rohan's video is hidden.")).toHaveCount(0);
     await playing(asha, "Rohan's video"); // his camera's frames reach her over WebRTC
     await playing(rohan, "Asha's video");
+    // The check (D168) looks at Rohan's video on Asha's device, through its own off-screen video
+    // element, and leaves an ordinary picture alone.
+    await expect
+      .poll(() => asha.evaluate(() => document.querySelector<HTMLVideoElement>('video[aria-hidden="true"]')?.videoWidth ?? 0), {
+        timeout: 30_000,
+      })
+      .toBeGreaterThan(0);
+    await asha.waitForTimeout(3000); // a few looks
+    await expect(asha.getByText(/our check thinks it may show nudity/)).toHaveCount(0);
 
     // Asha ends it; Rohan's call ends too. They like each other: a match.
     await asha.getByRole("button", { name: "End", exact: true }).click();

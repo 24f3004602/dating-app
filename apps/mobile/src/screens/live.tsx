@@ -148,7 +148,11 @@ function Lobby({ live, problem, onStart }: { live: LiveOut; problem: string | nu
             <Body key={rule}>{`${i + 1}. ${rule}`}</Body>
           ))}
           {accept.error ? <Notice kind="error">{messageFor(accept.error)}</Notice> : null}
-          <Button label={t.live.agree} busy={accept.isPending} onPress={() => accept.mutate(live.rules_version)} />
+          <Button
+            label={t.live.agree}
+            busy={accept.isPending}
+            onPress={() => accept.mutate({ version: live.rules_version, checkRule: live.check })}
+          />
         </View>
       ) : null}
       {live.rules_accepted && live.lgbtq_labels && !live.call ? <LgbtqSpace live={live} /> : null}

@@ -44,6 +44,8 @@ type Detail = {
   source: string;
   frames: Frame[] | null;
   check_flags: { at: string; outcome: string; score: number; call_id: string }[];
+  /** For the check's reports: how the device that sent the frames has fired (D167). */
+  reporter_check_record: { flags: number; dismissed: number } | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -118,6 +120,14 @@ export default async function ReportPage({
             photos below before deciding: an altered app could send pictures that weren&apos;t from the call. They are
             deleted 30 days after you decide.
           </p>
+          {r.reporter_check_record ? (
+            <p className="caption">
+              The device that sent them reported {r.reporter_check_record.flags}{" "}
+              {r.reporter_check_record.flags === 1 ? "firing" : "firings"} in the last 90 days, and our team
+              dismissed {r.reporter_check_record.dismissed} of its holds. Many dismissed holds can mean an app that
+              was changed to send other pictures.
+            </p>
+          ) : null}
           {frames.length > 0 ? (
             <details>
               <summary>Show the {frames.length === 1 ? "frame" : `${frames.length} frames`}</summary>

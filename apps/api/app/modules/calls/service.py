@@ -380,10 +380,14 @@ async def live(session: AsyncSession, settings: Settings, user: User, available:
 
 
 async def accept_rules(
-    session: AsyncSession, settings: Settings, user_id: uuid.UUID, version: str, now: datetime
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID, version: str, now: datetime, *, check_rule: bool
 ) -> None:
+    """An app accepts the rules it showed. One built before the nudity check's rule echoes the version the
+    server asks for without showing that rule, so the rules that include it need the app to say it did."""
     if version != rules_version(settings):
         raise ApiError(409, "live_rules_changed", "The Live rules have changed. Please read them again.")
+    if version == RULES_VERSION_CHECKED and not check_rule:
+        raise ApiError(409, "live_app_update", "Update the app to read the new Live rules.")
     await session.execute(
         pg_insert(CallMember)
         .values(user_id=user_id, rules_version=version, rules_accepted_at=now)

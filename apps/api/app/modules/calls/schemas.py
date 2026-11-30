@@ -84,6 +84,11 @@ class LiveOut(ApiModel):
 
 class RulesIn(ApiModel):
     version: str = Field(max_length=16)
+    check_rule: bool = Field(
+        default=False,
+        description="The app showed the nudity check's rule (D168). Apps that can't show it (built before it) "
+        "don't send this, and can't accept the rules that include it.",
+    )
 
 
 class LiveSettingsIn(ApiModel):

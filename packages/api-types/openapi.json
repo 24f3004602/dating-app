@@ -3936,6 +3936,12 @@
       "RulesIn": {
         "additionalProperties": false,
         "properties": {
+          "check_rule": {
+            "default": false,
+            "description": "The app showed the nudity check's rule (D168). Apps that can't show it (built before it) don't send this, and can't accept the rules that include it.",
+            "title": "Check Rule",
+            "type": "boolean"
+          },
           "version": {
             "maxLength": 16,
             "title": "Version",

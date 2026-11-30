@@ -59,7 +59,7 @@ async def live(request: Request, auth: CurrentSession, ctx: AuthCtx, db: DbSessi
 
 @router.put("/v1/live/rules", responses=problems(409), summary="Accept the Live rules (the version shown)")
 async def accept_rules(body: RulesIn, request: Request, auth: CurrentSession, ctx: AuthCtx, db: DbSession) -> LiveOut:
-    await service.accept_rules(db, ctx.settings, auth.user.id, body.version, ctx.clock())
+    await service.accept_rules(db, ctx.settings, auth.user.id, body.version, ctx.clock(), check_rule=body.check_rule)
     return await service.live(db, ctx.settings, auth.user, _available(request), ctx.clock())
 
 
