@@ -7,3 +7,5 @@
 *.cmd text eol=crlf
 *.bat text eol=crlf
 *.woff2 binary
+# Third-party files served as they are (stage 29c, D168): never normalised or diffed.
+apps/mobile/public/vendor/** -text -diff

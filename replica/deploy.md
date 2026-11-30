@@ -316,6 +316,14 @@ Built and off. Ads exist only in Android builds made with `ads` set to `test` or
 Plus members never see ads and their app never starts the SDK. To turn ads off, build with
 `ads: off`.
 
+### Live's nudity check: switching it on (stage 29c, D167, D168)
+
+Built but off: with `LIVE_CHECK` unset the API checks no call, refuses every flag and asks for the Live rules without the check's rule. Switch it on only with the documents that describe it (29e-3), at the same release:
+
+1. In `infra/beta/.env`: `LIVE_CHECK=true`, and add `'wasm-unsafe-eval'` to `script-src` in `APP_CSP` (or run make-env.sh's `sed` on `app-csp.txt` again for that line). Without it the web app still checks, but logs a CSP violation each time TensorFlow.js loads.
+2. Release the API (migration 0024), the website and the web app together, then recreate `api`, `worker` and `edge` (the edge reads `APP_CSP`). Everyone accepts the Live rules again (version `2026-12`).
+3. **Check:** `curl -sI https://app.<domain>/ | grep -i content-security` shows `'wasm-unsafe-eval'`; `https://app.<domain>/vendor/nsfw-mobilenet-v2/model.json` answers 200; in a call between two test accounts in the web app, nothing covers an ordinary video, and `chrome://webrtc-internals` still shows only relay candidates.
+
 ### Live calls and the plan: switching them on (stage 23, D123, D124)
 
 Live and the plan are built but off on the beta until these settings are in:

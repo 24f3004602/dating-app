@@ -1650,6 +1650,11 @@
             ],
             "description": "An open call, on this device or another"
           },
+          "check": {
+            "description": "The nudity check runs on this server (D167): the Live rules say so, and the app loads the check before a call",
+            "title": "Check",
+            "type": "boolean"
+          },
           "check_hold": {
             "description": "Held after the check fired again: Live paused and your profile hidden from new people until our team decides (`ready` says on_hold)",
             "title": "Check Hold",
@@ -1741,7 +1746,8 @@
           "lgbtq_labels",
           "lgbtq_only",
           "check_warned_at",
-          "check_hold"
+          "check_hold",
+          "check"
         ],
         "title": "LiveOut",
         "type": "object"

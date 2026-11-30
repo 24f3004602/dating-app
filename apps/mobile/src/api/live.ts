@@ -121,5 +121,17 @@ export function liveApi(api: Api): LiveApi {
     answer: (id, sdp) => unwrap(api.PUT("/v1/calls/{call_id}/answer", { ...path(id), body: { sdp } })),
     connected: (id) => unwrap(api.POST("/v1/calls/{call_id}/connected", path(id))),
     end: (id, reason) => unwrap(api.POST("/v1/calls/{call_id}/end", { ...path(id), body: { reason } })),
+    flag: (id, score, stills) => {
+      const form = new FormData();
+      form.append("score", String(score));
+      stills.forEach((still, i) => form.append("frames", still, `frame-${i + 1}.jpg`));
+      return unwrap(
+        api.POST("/v1/calls/{call_id}/flag", {
+          ...path(id),
+          body: form as unknown as Schemas["FlagForm"],
+          bodySerializer: (b) => b as unknown as FormData,
+        }),
+      );
+    },
   };
 }

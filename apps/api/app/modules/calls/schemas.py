@@ -76,6 +76,10 @@ class LiveOut(ApiModel):
         description="Held after the check fired again: Live paused and your profile hidden from new people "
         "until our team decides (`ready` says on_hold)"
     )
+    check: bool = Field(
+        description="The nudity check runs on this server (D167): the Live rules say so, and the app loads the "
+        "check before a call"
+    )
 
 
 class RulesIn(ApiModel):

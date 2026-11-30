@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { liveApi, liveKeys } from "@/api/live";
 import { useAuth } from "@/auth/AuthProvider";
+import { liveCheck } from "@/calls/check";
 import { onCallUpdated } from "@/calls/events";
 import { makeLink } from "@/calls/peer";
 import { callAudio, openCamera, peerConnection } from "@/calls/rtc";
@@ -14,6 +15,7 @@ export const platformRtc: LiveRtc = {
   openCamera,
   link: (ice, camera) => makeLink(peerConnection(), ice, camera),
   callAudio,
+  check: liveCheck(), // the web app's; none on phones yet (29d)
 };
 
 export function useLiveSession(rtc: LiveRtc = platformRtc): { state: LiveState; session: LiveSession } {

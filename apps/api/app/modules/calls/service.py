@@ -75,8 +75,10 @@ from app.modules.safety.models import Report, ReportSource, ReportStatus
 from app.ratelimit import Limit
 
 # The Live rules a member accepts before a first call (the apps show them). A new
-# version asks everyone again.
+# version asks everyone again. While the nudity check runs (`LIVE_CHECK`, D167), the
+# rules say so: their version is RULES_VERSION_CHECKED.
 RULES_VERSION = "2026-11"
+RULES_VERSION_CHECKED = "2026-12"
 # pg_advisory_xact_lock(int, int): its own key space, apart from the pair locks.
 _LOCK = (0x4C495645, 1)  # "LIVE"
 HEARTBEAT_S = 4
@@ -105,6 +107,11 @@ _MESSAGES: dict[str, str] = {
     "daily_limit": "That's a lot of calls for one day. Live opens again for you tomorrow.",
 }
 _STATUS = {"unavailable": 503, "daily_limit": 429}
+
+
+def rules_version(settings: Settings) -> str:
+    """The version of the Live rules members accept now: with the nudity check's rule while it runs."""
+    return RULES_VERSION_CHECKED if settings.live_check else RULES_VERSION
 
 
 def _not_ready(code: Readiness) -> ApiError:
@@ -159,7 +166,7 @@ async def _readiness(session: AsyncSession, settings: Settings, user: User, avai
     # In order: the first thing in the way is the one the member hears about.
     if not available:
         code = "unavailable"
-    elif member is None or member.rules_version != RULES_VERSION:
+    elif member is None or member.rules_version != rules_version(settings):
         code = "rules"
     elif profile is None or await approved_photo_count(session, user.id) < MIN_APPROVED_FOR_DISCOVERY:
         code = "profile_incomplete"
@@ -355,8 +362,8 @@ async def live(session: AsyncSession, settings: Settings, user: User, available:
     return LiveOut(
         available=available,
         ready=ready.code,
-        rules_version=RULES_VERSION,
-        rules_accepted=ready.member is not None and ready.member.rules_version == RULES_VERSION,
+        rules_version=rules_version(settings),
+        rules_accepted=ready.member is not None and ready.member.rules_version == rules_version(settings),
         free_calls=settings.calls_free_count,
         free_calls_left=ready.allowance.free_left,
         free_call_seconds=settings.calls_free_seconds,
@@ -368,11 +375,14 @@ async def live(session: AsyncSession, settings: Settings, user: User, available:
         lgbtq_only=_lgbtq_only(ready.member, ready.profile),
         check_warned_at=await latest_warning(session, user.id, now),
         check_hold=bool((await session.execute(select(held_by_live_check(user.id)))).scalar_one()),
+        check=settings.live_check,
     )
 
 
-async def accept_rules(session: AsyncSession, user_id: uuid.UUID, version: str, now: datetime) -> None:
-    if version != RULES_VERSION:
+async def accept_rules(
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID, version: str, now: datetime
+) -> None:
+    if version != rules_version(settings):
         raise ApiError(409, "live_rules_changed", "The Live rules have changed. Please read them again.")
     await session.execute(
         pg_insert(CallMember)
@@ -384,10 +394,10 @@ async def accept_rules(session: AsyncSession, user_id: uuid.UUID, version: str, 
     await session.commit()
 
 
-async def update_settings(session: AsyncSession, user_id: uuid.UUID, *, lgbtq_only: bool) -> None:
+async def update_settings(session: AsyncSession, settings: Settings, user_id: uuid.UUID, *, lgbtq_only: bool) -> None:
     """Live's own settings (D161): after the current rules; LGBTQ+ members only needs a label."""
     member = await session.get(CallMember, user_id, with_for_update=True)
-    if member is None or member.rules_version != RULES_VERSION:
+    if member is None or member.rules_version != rules_version(settings):
         raise _not_ready("rules")
     if lgbtq_only and not _labelled(await session.get(Profile, user_id)):
         raise ApiError(409, "live_labels_required", "Add an LGBTQ+ label to your profile first.")
@@ -435,7 +445,7 @@ async def _partner(
             .where(
                 CallQueueEntry.seen_at >= now - timedelta(seconds=settings.calls_queue_ttl_s),
                 *base_available_to(me),  # active, not leaving, 2 approved photos, no block either way
-                CallMember.rules_version == RULES_VERSION,
+                CallMember.rules_version == rules_version(settings),
                 Profile.discovery_paused.is_(False),
                 Profile.gender.in_(list(profile.interested_in)),
                 any_(Profile.interested_in) == profile.gender.value,

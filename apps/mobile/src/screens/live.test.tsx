@@ -7,10 +7,12 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useEffect } from "react";
 
 import { useAuth } from "@/auth/AuthProvider";
-import type { IceConfig, StreamLike } from "@/calls/peer";
+import type { CheckModel } from "@/calls/checkRunner";
+import type { IceConfig, LinkState, StreamLike } from "@/calls/peer";
 import type { LiveRtc } from "@/calls/session";
 import { BRAND } from "@/config";
 import { fill, t } from "@/i18n/en";
+import { dateForPeople } from "@/i18n/time";
 import { clock, LiveScreen } from "@/screens/live";
 import { fakeApi, problem } from "@/test/fakeApi";
 import { renderWithApp } from "@/test/render";
@@ -40,7 +42,7 @@ const live = (over: Record<string, unknown> = {}) => ({
   body: {
     available: true, ready: "ok", rules_version: "2026-11", rules_accepted: true,
     free_calls: 5, free_calls_left: 4, free_call_seconds: 60, plan: false, plan_call_seconds: 600,
-    waiting: false, call: null, lgbtq_labels: false, lgbtq_only: false, check_warned_at: null, check_hold: false,
+    waiting: false, call: null, lgbtq_labels: false, lgbtq_only: false, check_warned_at: null, check_hold: false, check: false,
     ...over,
   },
 }); // prettier-ignore
@@ -68,6 +70,7 @@ test("LIVE-APP-8: the rules come first, then Start", async () => {
   });
   await renderWithApp(<SignedIn><LiveScreen rtc={fakeRtc()} /></SignedIn>, api);
   expect(await screen.findByRole("heading", { name: t.live.rulesTitle })).toBeTruthy();
+  expect(screen.queryByText(`7. ${t.live.checkRule}`)).toBeNull(); // the server doesn't run the check
   for (const rule of t.live.rules) expect(screen.getByText(new RegExp(rule.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))).toBeTruthy();
   expect(screen.queryByRole("button", { name: t.live.start })).toBeNull();
   await fireEvent.press(screen.getByRole("button", { name: t.live.agree }));
@@ -217,4 +220,128 @@ test("LIVE-APP-15: mute and camera off while waiting; after a free call's minute
   expect(screen.getByText(new RegExp(t.live.timeUp))).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: fill(t.live.seePlan, { plan }) }));
   expect(mockRouter.push).toHaveBeenCalledWith("/plan");
+});
+
+// --- Live's nudity check (stage 29c, D167) ---------------------------------------------------
+
+test("LIVE-CHECK-APP-5: while the server runs the check, the rules say so and its version is accepted", async () => {
+  let accepted = false;
+  const checked = { check: true, rules_version: "2026-12" };
+  const { api, calls } = fakeApi({
+    "GET /v1/live": () => live(accepted ? checked : { ...checked, ready: "rules", rules_accepted: false }),
+    "PUT /v1/live/rules": () => {
+      accepted = true;
+      return live(checked);
+    },
+  });
+  await renderWithApp(<SignedIn><LiveScreen rtc={fakeRtc()} /></SignedIn>, api);
+  expect(await screen.findByText(`${t.live.rules.length + 1}. ${t.live.checkRule}`)).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: t.live.agree }));
+  expect(await screen.findByRole("button", { name: t.live.start })).toBeTruthy();
+  expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ version: "2026-12" });
+});
+
+const WARNED_AT = "2026-11-30T09:00:00Z";
+
+test("LIVE-CHECK-APP-6: Live's screen says why it's paused after the check fired again", async () => {
+  const { api } = fakeApi({ "GET /v1/live": () => live({ ready: "on_hold", check_hold: true, check_warned_at: WARNED_AT }) });
+  await renderWithApp(<SignedIn><LiveScreen rtc={fakeRtc()} /></SignedIn>, api);
+  expect(await screen.findByText(t.live.problems.check_hold)).toBeTruthy();
+  expect(screen.queryByText(t.live.problems.live_on_hold)).toBeNull();
+  expect(screen.queryByText(fill(t.live.checkWarned, { date: dateForPeople(WARNED_AT) }))).toBeNull(); // the hold says it all
+  expect(screen.queryByRole("button", { name: t.live.start })).toBeNull();
+});
+
+test("LIVE-CHECK-APP-6b: Live's screen says when the check last warned you", async () => {
+  const { api } = fakeApi({ "GET /v1/live": () => live({ check_warned_at: WARNED_AT }) });
+  await renderWithApp(<SignedIn><LiveScreen rtc={fakeRtc()} /></SignedIn>, api);
+  expect(await screen.findByText(fill(t.live.checkWarned, { date: dateForPeople(WARNED_AT) }))).toBeTruthy();
+  expect(screen.getByRole("button", { name: t.live.start })).toBeTruthy();
+});
+
+const CALL = {
+  id: "c1", role: "answerer", client_id: "", state: "connecting", peer: { user_id: "u2", display_name: "Rohan", age: 27 },
+  limit_s: 60, free: true, offer_sdp: "v=0 offer", answer_sdp: null, connected_at: null, ends_at: null, ended_at: null,
+  end_reason: null, server_now: new Date().toISOString(), checked: true, warned: false,
+}; // prettier-ignore
+
+/** A link that connects at once, showing their video. */
+function connectingRtc(check?: CheckModel): LiveRtc {
+  return {
+    ...fakeRtc(),
+    check,
+    link: jest.fn(() => {
+      const listeners = new Set<() => void>();
+      const link = {
+        state: "new" as LinkState, remote: null as StreamLike | null, offer: jest.fn(), accept: jest.fn(),
+        answer: jest.fn(async () => "v=0 answer"), close: jest.fn(),
+        onChange: (l: () => void) => {
+          listeners.add(l);
+          return () => listeners.delete(l);
+        },
+      }; // prettier-ignore
+      setTimeout(() => {
+        link.state = "connected";
+        link.remote = { getTracks: () => [] };
+        listeners.forEach((l) => l());
+      }, 0);
+      return link as never;
+    }),
+  };
+}
+
+/** One call that connects; `over` is how the server sends the call once it's live. */
+function oneCall(over: Record<string, unknown>, routes: Parameters<typeof fakeApi>[0] = {}) {
+  const liveCall = { ...CALL, state: "live", connected_at: CALL.server_now, ends_at: new Date(Date.now() + 60_000).toISOString(), ...over };
+  let connected = false;
+  return fakeApi({
+    "GET /v1/live": () => live({ check: true, rules_version: "2026-12" }),
+    "POST /v1/live/queue": (req) => ({
+      status: 200,
+      body: { state: "paired", call: { ...CALL, client_id: (req.body as { client_id: string }).client_id }, retry_after_s: 0 },
+    }),
+    "POST /v1/calls/c1/ice": () => ({ status: 200, body: { policy: "all", servers: [], ttl_s: 150 } }),
+    "GET /v1/calls/c1": () => ({ status: 200, body: connected ? liveCall : CALL }),
+    "PUT /v1/calls/c1/answer": () => ({ status: 200, body: CALL }),
+    "POST /v1/calls/c1/connected": () => {
+      connected = true;
+      return { status: 200, body: liveCall };
+    },
+    "POST /v1/calls/c1/end": () => ({ status: 200, body: { ...liveCall, state: "ended", end_reason: "hangup", ended_at: CALL.server_now } }),
+    ...routes,
+  });
+}
+
+test("LIVE-CHECK-APP-7: when the check fires their video is covered with its own words, even once shown; you can still choose to see it", async () => {
+  let nude = false;
+  const check: CheckModel = {
+    ready: jest.fn(async () => undefined),
+    look: jest.fn(async () => (nude ? { score: 0.95, still: new Blob(["still"], { type: "image/jpeg" }) } : { score: 0.01, still: null })),
+  };
+  const liveCall = { ...CALL, state: "live", connected_at: CALL.server_now, ends_at: new Date(Date.now() + 60_000).toISOString() };
+  const { api, calls } = oneCall({}, {
+    "POST /v1/calls/c1/flag": () => ({ status: 200, body: { outcome: "warned", call: liveCall } }),
+  });
+  await renderWithApp(<SignedIn><LiveScreen rtc={connectingRtc(check)} /></SignedIn>, api);
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.start }));
+  expect(check.ready).toHaveBeenCalled(); // loaded while waiting: the server runs the check
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.show }, { timeout: 5000 }));
+  expect(screen.queryByText(fill(t.live.hidden, { name: "Rohan" }))).toBeNull(); // you chose to see it
+  nude = true;
+  expect(await screen.findByText(fill(t.live.checkCovered, { name: "Rohan" }), undefined, { timeout: 5000 })).toBeTruthy();
+  expect(screen.queryByText(fill(t.live.hidden, { name: "Rohan" }))).toBeNull();
+  expect(await screen.findByText(fill(t.live.checkToldThem, { name: "Rohan" }))).toBeTruthy();
+  expect(calls.filter((c) => c.path === "/v1/calls/c1/flag")).toHaveLength(1);
+  await fireEvent.press(screen.getByRole("button", { name: t.live.showAnyway }));
+  expect(screen.queryByText(fill(t.live.checkCovered, { name: "Rohan" }))).toBeNull();
+  expect(screen.queryByText(fill(t.live.hidden, { name: "Rohan" }))).toBeNull(); // shown: you chose
+  await fireEvent.press(screen.getByRole("button", { name: t.live.end }));
+});
+
+test("LIVE-CHECK-APP-8: the person the check fired on is told on their own stage", async () => {
+  const { api } = oneCall({ warned: true });
+  await renderWithApp(<SignedIn><LiveScreen rtc={connectingRtc()} /></SignedIn>, api);
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.start }));
+  expect(await screen.findByText(fill(t.live.youWereWarned, { name: "Rohan" }), undefined, { timeout: 5000 })).toBeTruthy();
+  await fireEvent.press(screen.getByRole("button", { name: t.live.end }));
 });

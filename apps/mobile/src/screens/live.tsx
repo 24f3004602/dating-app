@@ -6,6 +6,11 @@
  * a marigold rail, and their name is on a graphite plate. Their video stays covered
  * until you choose to see it (the sound plays). End and Report are crimson: they end
  * the call, and a report ends it before the form opens.
+ *
+ * Live's nudity check (stage 29c, D167): where it runs, it covers their video again when it
+ * thinks it shows nudity (you can still choose to see it), and says what the server made of
+ * it. The person it fired on is told on their own stage; Live's screen says when it last
+ * warned you, and why Live is paused after it fired again.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -23,6 +28,7 @@ import { platformRtc, useLiveSession } from "@/calls/useLiveSession";
 import { VideoView } from "@/calls/VideoView";
 import { BRAND } from "@/config";
 import { fill, t } from "@/i18n/en";
+import { dateForPeople } from "@/i18n/time";
 import { color, font, radius, space, type } from "@/theme/tokens";
 import { Body, Button, Caption, Heading, ListRow, Loading, Notice, Plate, Screen, SwitchRow, Title } from "@/ui/primitives";
 
@@ -104,7 +110,10 @@ function Lobby({ live, problem, onStart }: { live: LiveOut; problem: string | nu
   const qc = useQueryClient();
   const [ending, setEnding] = useState(false);
   const ready = live.ready;
-  const shown = problem ?? (ready !== "ok" && ready !== "rules" ? `live_${ready}` : null);
+  // On hold after the nudity check fired again (D167): its own words.
+  const waiting = ready === "on_hold" && live.check_hold ? "check_hold" : `live_${ready}`;
+  const shown = problem ?? (ready !== "ok" && ready !== "rules" ? waiting : null);
+  const rules = live.check ? [...t.live.rules, t.live.checkRule] : t.live.rules;
   // A call left open (the page was reloaded mid-call, or another device has it): end it here.
   const endOpenCall = async (call: CallOut) => {
     setEnding(true);
@@ -118,6 +127,9 @@ function Lobby({ live, problem, onStart }: { live: LiveOut; problem: string | nu
       <Body muted>{t.live.intro}</Body>
       <Allowance live={live} />
       {shown ? <Notice kind={shown.startsWith("camera") || shown === "no_camera" ? "error" : "info"}>{problemText(shown)}</Notice> : null}
+      {live.check_warned_at && !live.check_hold ? (
+        <Caption>{fill(t.live.checkWarned, { date: dateForPeople(live.check_warned_at) })}</Caption>
+      ) : null}
       {live.call ? (
         <>
           <Notice kind="info">{t.live.problems.other_device}</Notice>
@@ -132,7 +144,7 @@ function Lobby({ live, problem, onStart }: { live: LiveOut; problem: string | nu
       {ready === "rules" ? (
         <View style={styles.rules}>
           <Heading>{t.live.rulesTitle}</Heading>
-          {t.live.rules.map((rule, i) => (
+          {rules.map((rule, i) => (
             <Body key={rule}>{`${i + 1}. ${rule}`}</Body>
           ))}
           {accept.error ? <Notice kind="error">{messageFor(accept.error)}</Notice> : null}
@@ -184,7 +196,8 @@ function Stage({ rtc }: { rtc?: LiveRtc }) {
   const { phase } = state;
 
   if (phase === "idle") {
-    return <Lobby live={live.data} problem={state.problem} onStart={() => void session.start()} />;
+    const check = live.data.check;
+    return <Lobby live={live.data} problem={state.problem} onStart={() => void session.start({ check })} />;
   }
 
   const report = async () => {
@@ -196,6 +209,8 @@ function Stage({ rtc }: { rtc?: LiveRtc }) {
     if (peer) decide.mutate({ target_id: peer.user_id, kind: "like" });
   };
   const connected = !!call?.connected_at;
+  // The check covered their video (D167): covered again until you choose, whatever you chose before.
+  const covered = !shown || state.checkCovered;
 
   const upsell = phase === "ended" && call?.end_reason === "limit" && call.free && live.data.plan === false;
   const likeShown = connected && !!peer && !decide.isSuccess;
@@ -207,11 +222,26 @@ function Stage({ rtc }: { rtc?: LiveRtc }) {
           {phase === "connecting" || phase === "live" ? (
             <VideoView stream={state.remote} label={fill(t.live.them, { name })} />
           ) : null}
-          {(phase === "connecting" || phase === "live") && !shown ? (
-            <View style={styles.cover}>
-              <Text style={styles.coverText}>{fill(t.live.hidden, { name })}</Text>
-              <Button label={t.live.show} hint={t.live.showHint} onPress={() => setShown(true)} />
-            </View>
+          {(phase === "connecting" || phase === "live") && covered ? (
+            state.checkCovered ? (
+              <View style={styles.cover}>
+                <Text style={styles.coverText}>{fill(t.live.checkCovered, { name })}</Text>
+                <Button
+                  label={t.live.showAnyway}
+                  hint={t.live.showAnywayHint}
+                  variant="secondary"
+                  onPress={() => {
+                    session.showAnyway();
+                    setShown(true);
+                  }}
+                />
+              </View>
+            ) : (
+              <View style={styles.cover}>
+                <Text style={styles.coverText}>{fill(t.live.hidden, { name })}</Text>
+                <Button label={t.live.show} hint={t.live.showHint} onPress={() => setShown(true)} />
+              </View>
+            )
           ) : null}
           {phase === "camera" || phase === "searching" ? (
             <View style={styles.cover}>
@@ -221,7 +251,11 @@ function Stage({ rtc }: { rtc?: LiveRtc }) {
           ) : null}
           {phase === "ended" ? (
             <View style={styles.cover}>
-              <Text style={styles.coverText}>{call?.end_reason === "limit" ? `${t.live.timeUp} ` : ""}{fill(t.live.ended, { name })}</Text>
+              <Text style={styles.coverText}>
+                {state.checkOutcome === "held"
+                  ? t.live.checkHeld
+                  : `${call?.end_reason === "limit" ? `${t.live.timeUp} ` : ""}${fill(t.live.ended, { name })}`}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -246,6 +280,11 @@ function Stage({ rtc }: { rtc?: LiveRtc }) {
         <Caption>{live.data?.lgbtq_only ? t.live.searchingSpaceHint : t.live.searchingHint}</Caption>
       ) : null}
       {phase === "connecting" ? <Body muted>{fill(t.live.connecting, { name })}</Body> : null}
+      {/* The check fired on your video (D167): you hear it at once. */}
+      {call?.warned && (phase === "connecting" || phase === "live") ? (
+        <Notice kind="error">{fill(t.live.youWereWarned, { name })}</Notice>
+      ) : null}
+      {state.checkOutcome === "warned" && phase === "live" ? <Caption>{fill(t.live.checkToldThem, { name })}</Caption> : null}
       {state.problem ? <Notice kind="info">{problemText(state.problem)}</Notice> : null}
 
       {/* In a call, End and Report sit in the first row: never below the fold. */}

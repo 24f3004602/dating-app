@@ -547,6 +547,9 @@ export const en = {
       "We don't record calls, but the other person could. Don't share anything you'd regret.",
       "You're paired only with people whose preferences match yours, never with anyone you've blocked.",
     ],
+    // Live's nudity check (D167): a rule of its own while the server runs it.
+    checkRule:
+      "In calls with strangers, the other person's app may check your video for nudity. If it sees some, it covers your video and warns you. If it happens again, Live pauses for you and our team looks at up to 3 still frames from the call. The check can make mistakes: our team decides, never the check alone.",
     agree: "I agree",
     start: "Start",
     startHint: "Your camera and microphone turn on when you start.",
@@ -565,6 +568,17 @@ export const en = {
     hidden: "{name}'s video is hidden.",
     show: "Show video",
     showHint: "Their video stays hidden until you choose to see it.",
+    // D167: the check covered their video on this device.
+    checkCovered: "We covered {name}'s video: our check thinks it may show nudity.",
+    showAnyway: "Show anyway",
+    showAnywayHint: "The check can make mistakes. You can end the call or report them at any time.",
+    checkToldThem: "We've warned {name}. If it happens again, Live pauses for them and our team looks.",
+    checkHeld: "We ended the call: our check saw what may be nudity again. Our team will look at it.",
+    // D167: the check fired on your own video.
+    youWereWarned:
+      "{name}'s app thinks your video may show nudity, so it covered it. Keep your clothes on: if it happens again, Live pauses for you while our team looks at the call.",
+    checkWarned:
+      "Our check warned you on {date}. If it sees nudity in your video again within 90 days, Live pauses for you while our team looks.",
     stage: "The call",
     next: "Next",
     end: "End",
@@ -604,6 +618,9 @@ export const en = {
       live_profile_incomplete: "You need 2 approved photos before you can use Live.",
       live_paused: "Your profile is paused. Resume it in Privacy to use Live.",
       live_on_hold: "Live is paused for you while we review a report. We'll be in touch.",
+      // D167: the hold after the check fired again.
+      check_hold:
+        "Live is paused for you: our check saw what may be nudity in your video again. Until our team has looked at the call, your profile isn't shown to anyone new. Your matches and chats go on.",
       live_no_calls_left: "You've used your free calls. More calls come with {plan}.",
       live_daily_limit: "That's a lot of calls for one day. Live opens again for you tomorrow.",
     },

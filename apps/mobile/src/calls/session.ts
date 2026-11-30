@@ -12,15 +12,22 @@
  *   hangs up when time runs out, and polls every 5 s in case the other side has left.
  * - ended: a summary, with Like and Next.
  *
+ * Live's nudity check (stage 29c, D167): in calls with strangers (`call.checked`), while
+ * live, this device looks at the other person's video (checkRunner.ts). When it fires their
+ * video is covered at once and the server is told (with the stills); its answer is a warning
+ * for them, or a hold that ends the call. The viewer can still choose to see the video.
+ *
  * Every step checks a generation number, so work from a call that has ended (or a
  * session that stopped) never touches the next one.
  */
 import { ApiError, type Schemas } from "@/api/client";
+import { type CheckModel, CheckRunner, type Fired } from "@/calls/checkRunner";
 import type { IceConfig, Link, StreamLike } from "@/calls/peer";
 
 export type CallOut = Schemas["CallOut"];
 export type QueueOut = Schemas["QueueOut"];
 export type EndReason = Schemas["EndIn"]["reason"];
+export type FlagOut = Schemas["FlagOut"];
 
 export type LiveApi = {
   queue(clientId: string): Promise<QueueOut>;
@@ -31,6 +38,8 @@ export type LiveApi = {
   answer(id: string, sdp: string): Promise<CallOut>;
   connected(id: string): Promise<CallOut>;
   end(id: string, reason: EndReason): Promise<CallOut>;
+  /** The nudity check fired on the other person's video (D167). */
+  flag(id: string, score: number, stills: Blob[]): Promise<FlagOut>;
 };
 
 /** The phone's call sound while the camera is on (loudspeaker, screen kept on); none on the web. */
@@ -40,6 +49,8 @@ export type LiveRtc = {
   openCamera(): Promise<StreamLike>;
   link(ice: IceConfig, camera: StreamLike): Link;
   callAudio?: CallAudio;
+  /** Live's nudity check on this device, where it can run (the web app). */
+  check?: CheckModel;
 };
 
 export type Phase = "idle" | "camera" | "searching" | "connecting" | "live" | "ended";
@@ -56,6 +67,10 @@ export type LiveState = {
   /** Your microphone and camera picture: off sends silence or black, nothing is turned off. */
   micOn: boolean;
   cameraOn: boolean;
+  /** The check covered their video in this call (until you choose to see it). */
+  checkCovered: boolean;
+  /** What the server made of the check's firing in this call. */
+  checkOutcome: FlagOut["outcome"] | null;
 };
 
 export const CONNECTING_POLL_MS = 1500;
@@ -67,6 +82,7 @@ const RETRY_MS = 5000;
 
 const INITIAL: LiveState = {
   phase: "idle", camera: null, remote: null, call: null, endsAt: null, problem: null, micOn: true, cameraOn: true,
+  checkCovered: false, checkOutcome: null,
 }; // prettier-ignore
 
 function cameraProblem(err: unknown): string {
@@ -94,9 +110,12 @@ export class LiveSession {
   private accepted = false;
   private skew = 0;
   private readonly now: () => number;
+  private readonly runner: CheckRunner | null;
 
   constructor(private readonly deps: Deps) {
     this.now = deps.now ?? Date.now;
+    const check = deps.rtc.check;
+    this.runner = check ? new CheckRunner(check, (fired) => this.fired(fired), this.now) : null;
   }
 
   getState(): LiveState {
@@ -143,6 +162,7 @@ export class LiveSession {
   private fresh(): number {
     this.generation += 1;
     this.clearTimers();
+    this.runner?.stop();
     this.closeLink();
     this.reported = false;
     this.answered = false;
@@ -152,10 +172,12 @@ export class LiveSession {
 
   // --- the wait ------------------------------------------------------------------
 
-  /** Turn the camera on and look for someone. */
-  async start(): Promise<void> {
+  /** Turn the camera on and look for someone. `check`: the server runs the nudity check, so get
+   * it ready while waiting (D167). */
+  async start({ check = false }: { check?: boolean } = {}): Promise<void> {
     if (this.state.phase !== "idle" && this.state.phase !== "ended") return;
     this.set({ problem: null });
+    if (check) void this.deps.rtc.check?.ready().catch(() => undefined); // without it, calls go on unchecked
     if (!this.state.camera) {
       const gen = this.fresh();
       this.set({ phase: "camera" });
@@ -177,7 +199,7 @@ export class LiveSession {
 
   private search(): void {
     const gen = this.fresh();
-    this.set({ phase: "searching", call: null, remote: null, endsAt: null, problem: null });
+    this.set({ phase: "searching", call: null, remote: null, endsAt: null, problem: null, checkCovered: false, checkOutcome: null });
     void this.beat(gen);
   }
 
@@ -282,7 +304,10 @@ export class LiveSession {
   private linkChanged(gen: number): void {
     const link = this.link;
     if (!link || gen !== this.generation) return;
-    if (link.remote !== this.state.remote) this.set({ remote: link.remote });
+    if (link.remote !== this.state.remote) {
+      this.set({ remote: link.remote });
+      this.watch();
+    }
     if (link.state === "connected") {
       if (!this.reported) {
         this.reported = true;
@@ -306,11 +331,46 @@ export class LiveSession {
       await this.apply(live, gen);
       if (live.state !== "live" || gen !== this.generation) return;
       this.set({ phase: "live" });
+      this.watch();
       const left = (this.state.endsAt ?? this.now()) - this.now();
       this.later(gen, Math.max(0, left), () => void this.hangUp("limit"));
     } catch (err) {
       if (gen === this.generation) void this.hangUp("failed", codeOf(err));
     }
+  }
+
+  // --- Live's nudity check (D167) ----------------------------------------------------
+
+  /** Look at the other person's video while a call with a stranger is live. */
+  private watch(): void {
+    const { phase, call, remote } = this.state;
+    if (this.runner && phase === "live" && call?.checked && remote) this.runner.start(remote);
+  }
+
+  private fired(fired: Fired): void {
+    const call = this.state.call;
+    if (!call || this.state.phase !== "live") return;
+    this.set({ checkCovered: true });
+    void this.flag(this.generation, call.id, fired, 0);
+  }
+
+  /** Tell the server; a network failure is tried twice more (the server takes a repeat as the same). */
+  private async flag(gen: number, callId: string, fired: Fired, attempt: number): Promise<void> {
+    try {
+      const out = await this.deps.api.flag(callId, fired.score, fired.stills);
+      if (gen !== this.generation) return;
+      this.set({ checkOutcome: out.outcome });
+      await this.apply(out.call, gen); // a hold has ended the call
+    } catch (err) {
+      if (gen === this.generation && codeOf(err) === "network_error" && attempt < 2) {
+        this.later(gen, RETRY_MS, () => void this.flag(gen, callId, fired, attempt + 1));
+      }
+    }
+  }
+
+  /** The viewer chooses to see the video the check covered (it keeps looking). */
+  showAnyway(): void {
+    this.set({ checkCovered: false });
   }
 
   /** The server says the call has ended (the other person left, or time ran out). */

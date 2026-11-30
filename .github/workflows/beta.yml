@@ -70,7 +70,7 @@ jobs:
 
           c -D app.h -o app.html https://app.beta.test/
           grep -q '<div id="root">' app.html
-          grep -qi "^content-security-policy: default-src 'self'; script-src 'self';" app.h
+          grep -qi "^content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval';" app.h
           grep -qi "connect-src 'self' blob: data: https://api.beta.test wss://api.beta.test;" app.h
           grep -qi "media-src 'self' https://beta.test;" app.h
           grep -qi "^strict-transport-security: max-age=31536000; includeSubDomains" app.h
@@ -225,7 +225,7 @@ jobs:
           tunnel() { from 172.30.0.250 "$@"; }
           tunnel -D - -o /dev/null -H 'Host: app.beta.test' http://edge/ > app.h
           grep -q '^HTTP/1.1 200' app.h
-          grep -qi "^content-security-policy: default-src 'self'; script-src 'self';" app.h
+          grep -qi "^content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval';" app.h
           grep -qi '^strict-transport-security: max-age=31536000; includeSubDomains' app.h
           tunnel -H 'Host: app.beta.test' http://edge/ | grep -q '<div id="root">'
 

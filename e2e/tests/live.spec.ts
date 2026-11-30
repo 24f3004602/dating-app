@@ -58,12 +58,18 @@ test("two people meet on Live, like each other, and a report pauses Live for the
       await openLive(page);
       await expect(page.getByRole("heading", { name: "Before your first call" })).toBeVisible();
       await expect(page.getByText(/Their video stays hidden until you choose to show it\./)).toBeVisible();
+      // The nudity check runs on this server (D167): the rules say so.
+      await expect(page.getByText(/the other person's app may check your video for nudity/)).toBeVisible();
       await page.getByRole("button", { name: "I agree" }).click();
       await expect(page.getByText("5 of 5 free calls left, up to a minute each.")).toBeVisible();
     }
     await checkA11y(asha, "live lobby");
 
+    // Start loads the check while waiting (D167): TensorFlow.js and the model, from the app's own
+    // origin under its policy (watchErrors would catch anything the policy refused).
+    const model = rohan.waitForResponse((r) => r.url().endsWith("/vendor/nsfw-mobilenet-v2/group1-shard1of1"));
     await rohan.getByRole("button", { name: "Start", exact: true }).click();
+    expect((await model).ok()).toBe(true);
     await expect(rohan.getByText("Looking for someone…")).toBeVisible();
     await playing(rohan, "Your camera");
     await asha.getByRole("button", { name: "Start", exact: true }).click();

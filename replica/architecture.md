@@ -270,6 +270,7 @@ Who: **P** public, **M** signed-in member, **Mod** moderator, **Adm** admin.
 - **Signalling:** REST plus the realtime hint `call.updated` {call_id}; the apps poll every 1.5 s while connecting and 5 s while live. No trickle ICE.
 - **Clock:** the first `connected` report sets `ends_at`; reads and writes end calls past `ends_at` (plus 5 s) or past the connection timeout; no background job.
 - **The nudity check (stage 29c, D167):** `calls/check.py`; `POST /v1/calls/{id}/flag` (multipart: the score and 1 to 3 frames) from the viewer's device; `calls.checked`, `live_check_flags`, `reports.source`, `report_frames` (migration 0024); the hold is an open report from a call plus `held_by_live_check` in `base_available_to`; hourly `calls:expire_frames`; `LIVE_CHECK` switches it on.
+- **The check in the web app (D168):** `src/calls/checkRunner.ts` (when it fires), `check.web.ts` (TensorFlow.js and the model from `public/vendor`, an off-screen video element, JPEG stills), `check.ts` (phones: none yet); the session runs it in live calls with `call.checked`.
 - **Apps:** `src/calls/` (`session.ts` the controller, `peer.ts` the WebRTC link, `rtc.web.ts` the browser, `rtc.ts` the phone seam), `src/screens/live.tsx`, `src/screens/plan.tsx`; Live is the centre tab.
 
 ## Integration strategy

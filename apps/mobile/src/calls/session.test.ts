@@ -77,6 +77,7 @@ function setup(api: Partial<LiveApi>, rtc: Partial<LiveRtc> = {}) {
     answer: jest.fn(async () => call({ role: "answerer", offer_sdp: "v=0 offer", answer_sdp: null })),
     connected: jest.fn(async () => call({ state: "live", connected_at: new Date(Date.now()).toISOString(), ends_at: new Date(Date.now() + 60_000).toISOString() })),
     end: jest.fn(async (_id: string, reason: string) => call({ state: "ended", end_reason: reason as CallOut["end_reason"], ended_at: new Date(Date.now()).toISOString() })),
+    flag: jest.fn(async () => ({ outcome: "warned" as const, call: call({ state: "live" }) })),
     ...api,
   };
   const session = new LiveSession({
@@ -268,4 +269,103 @@ test("LIVE-APP-17: the phone's call sound starts with the camera and stops with 
   await second.session.start();
   await flush();
   expect(refused.start).not.toHaveBeenCalled(); // no camera, no call sound
+});
+
+// --- Live's nudity check (stage 29c, D167) ---------------------------------------------------
+
+/** A model that answers each look with the next of these scores (a still only past the line). */
+function model(scores: number[]) {
+  const stills: Blob[] = [];
+  const check = {
+    ready: jest.fn(async () => undefined),
+    look: jest.fn(async () => {
+      const score = scores.shift() ?? 0.01;
+      const still = score >= 0.85 ? new Blob([`still ${stills.length + 1}`], { type: "image/jpeg" }) : null;
+      if (still) stills.push(still);
+      return { score, still };
+    }),
+  };
+  return { check, stills };
+}
+
+/** Paired and connected, with this call (the offerer's view). */
+async function live(over: Partial<CallOut>, scores: number[], api: Partial<LiveApi> = {}) {
+  const { check, stills } = model(scores);
+  const live = call({ state: "live", connected_at: new Date(Date.now()).toISOString(), ends_at: new Date(Date.now() + 60_000).toISOString(), ...over });
+  const s = setup(
+    { queue: jest.fn(async () => ({ state: "paired" as const, call: call(over), retry_after_s: 0 })), call: jest.fn(async () => live), connected: jest.fn(async () => live), ...api },
+    { check },
+  );
+  await s.session.start({ check: true });
+  await flush();
+  s.links[0]?.become("connected");
+  await flush();
+  return { ...s, check, stills };
+}
+
+test("LIVE-CHECK-APP-1: in a call with a stranger the device looks; 2 of 3 past the line cover their video and tell the server", async () => {
+  const { session, api, check, stills } = await live({}, [0.2, 0.9, 0.97]);
+  expect(check.ready).toHaveBeenCalled(); // warmed up while waiting
+  expect(session.getState().phase).toBe("live");
+  expect(check.look).toHaveBeenCalledTimes(1); // at once
+  await flush(1000);
+  expect(api.flag).not.toHaveBeenCalled(); // one look past the line isn't enough
+  await flush(1000);
+  expect(api.flag).toHaveBeenCalledTimes(1);
+  const [id, score, sent] = (api.flag as jest.Mock).mock.calls[0] as [string, number, Blob[]];
+  expect([id, score]).toEqual(["call-1", 0.97]);
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toBe(stills[1]); // the higher score first, the very frames the model kept
+  expect(sent[1]).toBe(stills[0]);
+  expect(session.getState()).toMatchObject({ phase: "live", checkCovered: true, checkOutcome: "warned" });
+  session.showAnyway(); // the viewer decides
+  expect(session.getState().checkCovered).toBe(false);
+  await flush(5000);
+  expect(check.look.mock.calls.length).toBeGreaterThan(5); // it keeps looking
+});
+
+test("LIVE-CHECK-APP-2: a hold ends the call; the next call starts uncovered", async () => {
+  const held = call({ state: "ended", end_reason: "report", ended_at: new Date(Date.now()).toISOString() });
+  const { session, check } = await live({}, [0.95, 0.96], { flag: jest.fn(async () => ({ outcome: "held" as const, call: held })) });
+  await flush(1000);
+  expect(session.getState()).toMatchObject({ phase: "ended", checkCovered: true, checkOutcome: "held" });
+  const looks = check.look.mock.calls.length;
+  await flush(5000);
+  expect(check.look).toHaveBeenCalledTimes(looks); // stopped with the call
+  await session.next();
+  expect(session.getState()).toMatchObject({ checkCovered: false, checkOutcome: null });
+});
+
+test("LIVE-CHECK-APP-3: never in a call between matches; a lost answer is sent again", async () => {
+  const matched = await live({ checked: false }, [0.99, 0.99, 0.99]);
+  await flush(5000);
+  expect(matched.check.look).not.toHaveBeenCalled();
+  expect(matched.api.flag).not.toHaveBeenCalled();
+
+  const flaky = jest
+    .fn()
+    .mockRejectedValueOnce(new ApiError(0, "network_error"))
+    .mockResolvedValue({ outcome: "warned", call: call({ state: "live" }) });
+  const retried = await live({}, [0.9, 0.9], { flag: flaky });
+  await flush(1000);
+  expect(flaky).toHaveBeenCalledTimes(1);
+  expect(retried.session.getState().checkCovered).toBe(true); // covered at once, whatever the network
+  await flush(5000);
+  expect(flaky).toHaveBeenCalledTimes(2);
+  expect(retried.session.getState().checkOutcome).toBe("warned");
+});
+
+test("LIVE-CHECK-APP-4: without the server's check nothing loads; without a model on this device calls go on", async () => {
+  const { check } = model([]);
+  const off = setup({}, { check });
+  await off.session.start(); // the server doesn't run it
+  await flush();
+  expect(check.ready).not.toHaveBeenCalled();
+
+  const plain = setup({ queue: jest.fn(async () => ({ state: "paired" as const, call: call(), retry_after_s: 0 })) });
+  await plain.session.start({ check: true });
+  await flush();
+  plain.links[0]?.become("connected");
+  await flush(3000);
+  expect(plain.session.getState()).toMatchObject({ phase: "live", checkCovered: false });
 });

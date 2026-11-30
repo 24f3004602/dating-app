@@ -23,7 +23,8 @@ from app.modules.accounts.models import User, UserStatus
 from app.modules.audit.models import AuditLog
 from app.modules.calls import check
 from app.modules.calls import service as calls_service
-from app.modules.calls.models import FlagOutcome, LiveCheckFlag
+from app.modules.calls.models import CallMember, FlagOutcome, LiveCheckFlag
+from app.modules.calls.service import RULES_VERSION, RULES_VERSION_CHECKED
 from app.modules.discovery.models import Match
 from app.modules.safety.models import Report, ReportFrame, ReportReason, ReportSource, ReportStatus
 from app.modules.safety.service import ALERT_URGENT
@@ -287,6 +288,28 @@ async def test_a_warning_counts_for_90_days_and_a_late_firing_still_holds(
     assert (await client.get("/v1/live", headers=kabir.headers)).json()["waiting"] is False
     riya = await woman(app, db, clock.now)
     assert (await join(client, riya)).json()["state"] == "waiting"  # not paired with him
+
+
+async def test_the_live_rules_follow_the_switch(app: FastAPI, client: AsyncClient, db: Db, now: datetime) -> None:
+    """LIVE-CHECK-10: while the check runs, Live at a glance says so and asks for the rules that
+    describe it; members who accepted the rules without it accept again; off, the old rules."""
+    earlier = await woman(app, db, now, rules=False)
+    await add(db, CallMember(user_id=earlier.id, rules_version=RULES_VERSION, rules_accepted_at=now))
+    live = (await client.get("/v1/live", headers=earlier.headers)).json()
+    assert (live["check"], live["rules_version"], live["rules_accepted"], live["ready"]) == (
+        True, RULES_VERSION_CHECKED, False, "rules",
+    )  # fmt: skip
+    stale = await client.put("/v1/live/rules", json={"version": RULES_VERSION}, headers=earlier.headers)
+    assert (stale.status_code, stale.json()["code"]) == (409, "live_rules_changed")
+    assert (await join(client, earlier)).json()["code"] == "live_rules"
+    ok = await client.put("/v1/live/rules", json={"version": RULES_VERSION_CHECKED}, headers=earlier.headers)
+    assert (ok.json()["ready"], ok.json()["rules_accepted"]) == ("ok", True)
+
+    app.state.auth = dataclasses.replace(
+        app.state.auth, settings=app.state.auth.settings.model_copy(update={"live_check": False})
+    )
+    live = (await client.get("/v1/live", headers=earlier.headers)).json()
+    assert (live["check"], live["rules_version"], live["ready"]) == (False, RULES_VERSION, "rules")
 
 
 async def test_what_the_check_refuses(

@@ -24,7 +24,7 @@ from app.config import Settings
 from app.modules.billing.models import Subscription
 from app.modules.calls.models import Call, CallMember, CallQueueEntry
 from app.modules.calls.sdp import InvalidSdpError, clean_sdp
-from app.modules.calls.service import RULES_VERSION
+from app.modules.calls.service import RULES_VERSION, rules_version
 from app.modules.discovery.models import Block, Match, Preferences
 from app.modules.privacy import service as privacy
 from app.modules.profiles.models import Profile
@@ -217,7 +217,10 @@ class RelayForTests:
 async def member(app: FastAPI, db: Db, now: datetime, *, rules: bool = True, **kw: Any) -> Member:
     m = await make_member(db, app.state.storage, now, **kw)
     if rules:
-        await add(db, CallMember(user_id=m.id, rules_version=RULES_VERSION, rules_accepted_at=now))
+        # The version the server asks for now (with the nudity check's rule while it runs, D167).
+        await add(
+            db, CallMember(user_id=m.id, rules_version=rules_version(app.state.auth.settings), rules_accepted_at=now)
+        )
     return m
 
 
@@ -283,7 +286,7 @@ async def test_live_screen_and_what_stands_in_the_way(app: FastAPI, client: Asyn
         "available": True, "ready": "rules", "rules_version": RULES_VERSION, "rules_accepted": False,
         "free_calls": 5, "free_calls_left": 5, "free_call_seconds": 60, "plan": False, "plan_call_seconds": 600,
         "waiting": False, "call": None, "lgbtq_labels": False, "lgbtq_only": False, "check_warned_at": None,
-        "check_hold": False,
+        "check_hold": False, "check": False,
     }  # fmt: skip
     assert (await join(client, newcomer)).json()["code"] == "live_rules"
     stale = await client.put("/v1/live/rules", json={"version": "1999-01"}, headers=newcomer.headers)
@@ -609,7 +612,7 @@ async def test_the_clock_and_the_allowance(
         "available": True, "ready": "no_calls_left", "rules_version": RULES_VERSION, "rules_accepted": True,
         "free_calls": 5, "free_calls_left": 0, "free_call_seconds": 60, "plan": False, "plan_call_seconds": 600,
         "waiting": False, "call": None, "lgbtq_labels": False, "lgbtq_only": False, "check_warned_at": None,
-        "check_hold": False,
+        "check_hold": False, "check": False,
     }  # fmt: skip
 
     # With the plan she calls again; with a free caller the call is still a minute,
