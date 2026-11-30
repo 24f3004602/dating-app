@@ -2,6 +2,7 @@ package online.kinaara.livecheck
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.ThreadUtils
 import com.oney.WebRTCModule.WebRTCModule
 import expo.modules.kotlin.modules.Module
@@ -104,7 +105,9 @@ class LiveCheckModule : Module() {
     val key = "$pcId/$trackId"
     if (key == trackKey) return sink
     detach()
-    val webrtc = appContext.reactContext?.getNativeModule(WebRTCModule::class.java) ?: return null
+    // reactContext is a plain Context to Expo: React's own holds react-native-webrtc's module.
+    val react = appContext.reactContext as? ReactContext ?: return null
+    val webrtc = react.getNativeModule(WebRTCModule::class.java) ?: return null
     val found = ThreadUtils.submitToExecutor<VideoTrack?> { webrtc.getTrack(pcId, trackId) as? VideoTrack }
       .get(EXECUTOR_WAIT_S, TimeUnit.SECONDS) ?: return null
     val newSink = FrameSink()
