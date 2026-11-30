@@ -159,7 +159,7 @@ test("staff sign in with a second factor and work the queue", async ({ page, con
 
   // Live's nudity check (D167): a held case, for admins: the frames only when asked for, the
   // firings, and a decision (dismissing ends the hold).
-  await page.getByRole("link", { name: "Reports" }).click();
+  await page.getByRole("link", { name: "Reports", exact: true }).click(); // not "Back to reports"
   await expect(page.getByText("Live check", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Possible nudity in a Live call" }).click();
   await expect(page).toHaveURL(`${CONSOLE_URL}/admin/reports/${fixture.live_check_report_id}`);
