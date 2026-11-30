@@ -18,8 +18,11 @@ android {
 
 dependencies {
   // LiteRT (TensorFlow Lite): its arm64 library is 16 KB page ready (checked with apk_check.py's
-  // elf_problems on the AAR, 2026-11-30), as Google Play needs.
-  implementation "com.google.ai.edge.litert:litert:2.4.1"
+  // elf_problems on the AAR, 2026-11-30), as Google Play needs. 1.4.1, plain Java: 2.x's API jar
+  // carries Kotlin 2.4 metadata, which this project's Kotlin can't read.
+  implementation "com.google.ai.edge.litert:litert:1.4.1"
+  // ReactContext, to reach react-native-webrtc's module (the version is React Native's own).
+  implementation "com.facebook.react:react-android"
   // The call's remote video track: react-native-webrtc, which the app links already (and which
   // exposes org.webrtc to its users).
   compileOnly project(":react-native-webrtc")

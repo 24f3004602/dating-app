@@ -3,7 +3,6 @@ package online.kinaara.livecheck
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import com.facebook.react.bridge.ReactContext
-import com.oney.WebRTCModule.ThreadUtils
 import com.oney.WebRTCModule.WebRTCModule
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -100,7 +99,11 @@ class LiveCheckModule : Module() {
     deleteStills(STILL_LIFE_MS)
   }
 
-  /** A sink on this remote track (react-native-webrtc's own, looked up on its executor). */
+  /**
+   * A sink on this remote track. react-native-webrtc keeps its tracks in maps it changes on its own
+   * executor (private to it) when connections and tracks come and go; by a live call they've settled,
+   * and a lookup that misses only skips one look. Adding and removing sinks is thread-safe in libwebrtc.
+   */
   private fun attach(pcId: Int, trackId: String): FrameSink? {
     val key = "$pcId/$trackId"
     if (key == trackKey) return sink
@@ -108,10 +111,9 @@ class LiveCheckModule : Module() {
     // reactContext is a plain Context to Expo: React's own holds react-native-webrtc's module.
     val react = appContext.reactContext as? ReactContext ?: return null
     val webrtc = react.getNativeModule(WebRTCModule::class.java) ?: return null
-    val found = ThreadUtils.submitToExecutor<VideoTrack?> { webrtc.getTrack(pcId, trackId) as? VideoTrack }
-      .get(EXECUTOR_WAIT_S, TimeUnit.SECONDS) ?: return null
+    val found = webrtc.getTrack(pcId, trackId) as? VideoTrack ?: return null
     val newSink = FrameSink()
-    ThreadUtils.submitToExecutor(Runnable { found.addSink(newSink) }).get(EXECUTOR_WAIT_S, TimeUnit.SECONDS)
+    found.addSink(newSink)
     track = found
     sink = newSink
     trackKey = key
@@ -126,7 +128,7 @@ class LiveCheckModule : Module() {
     trackKey = null
     if (oldTrack != null && oldSink != null) {
       try {
-        ThreadUtils.submitToExecutor(Runnable { oldTrack.removeSink(oldSink) }).get(EXECUTOR_WAIT_S, TimeUnit.SECONDS)
+        oldTrack.removeSink(oldSink)
       } catch (_: Exception) {
         // The track went with the call.
       }
@@ -201,7 +203,6 @@ class LiveCheckModule : Module() {
     const val STILL_QUALITY = 85
     const val STILL_LIFE_MS = 120_000L
     const val WAIT_MS = 1_500L
-    const val EXECUTOR_WAIT_S = 2L
 
     /** One pixel of an I420 frame as 0xRRGGBB (BT.601, video range). */
     fun rgbAt(frame: VideoFrame.I420Buffer, x: Int, y: Int): Int {
