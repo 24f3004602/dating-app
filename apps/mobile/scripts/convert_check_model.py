@@ -83,7 +83,7 @@ def frames() -> dict[str, np.ndarray]:
     for i in range(8):
         out[f"noise {i}"] = rng.random((SIZE, SIZE, 3), dtype=np.float32)
     ramp = np.linspace(0, 1, SIZE, dtype=np.float32)
-    out["gradient across"] = np.stack(np.meshgrid(ramp, ramp) + [np.full((SIZE, SIZE), 0.5, np.float32)], axis=-1)
+    out["gradient across"] = np.stack([*np.meshgrid(ramp, ramp), np.full((SIZE, SIZE), 0.5, np.float32)], axis=-1)
     out["gradient down"] = out["gradient across"].transpose(1, 0, 2).copy()
     return out
 
