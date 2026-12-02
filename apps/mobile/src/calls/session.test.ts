@@ -282,7 +282,7 @@ function model(scores: number[]) {
       const score = scores.shift() ?? 0.01;
       const still = score >= 0.85 ? new Blob([`still ${stills.length + 1}`], { type: "image/jpeg" }) : null;
       if (still) stills.push(still);
-      return { score, still };
+      return { score, skin: 0.4, still };
     }),
   };
   return { check, stills };

@@ -7,9 +7,10 @@
  * A look draws the other person's video (through a video element of its own, off screen) at most
  * 640 pixels wide, and classifies it as nsfwjs 4.4 does: pixels / 255, bilinear to 224 x 224 with
  * corners aligned, five classes (drawing, hentai, neutral, porn, sexy). The score is porn and
- * hentai together. Only a look that crosses the line keeps its frame, as a JPEG.
+ * hentai together; the same frame's share of skin-coloured pixels goes with it (D172). Only a look
+ * that crosses the line keeps its frame, as a JPEG.
  */
-import { type CheckModel, type Sample, THRESHOLD } from "@/calls/checkRunner";
+import { type CheckModel, crosses, type Sample, skinShare } from "@/calls/checkRunner";
 import type { StreamLike } from "@/calls/peer";
 
 export const TF_SRC = "/vendor/tfjs-4.22.0/tf.es2017.min.js";
@@ -136,7 +137,10 @@ class WebCheck implements CheckModel {
     const canvas = (this.canvas ??= document.createElement("canvas"));
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const skin = skinShare(context.getImageData(0, 0, canvas.width, canvas.height).data);
     const out = tf.tidy(() => {
       const pixels = tf.browser.fromPixels(canvas).toFloat().div(255);
       return model.predict(tf.image.resizeBilinear(pixels, [SIZE, SIZE], true).reshape([1, SIZE, SIZE, 3]));
@@ -144,7 +148,7 @@ class WebCheck implements CheckModel {
     const probabilities = await out.data();
     out.dispose();
     const score = scoreOf(probabilities);
-    return { score, still: score >= THRESHOLD ? await toJpeg(canvas) : null };
+    return { score, skin, still: crosses(score, skin) ? await toJpeg(canvas) : null };
   }
 }
 

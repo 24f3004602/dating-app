@@ -7,14 +7,23 @@
  * "hentai" together: undressed or sexual, not swimwear or a bare chest), then stays quiet for
  * COOLDOWN_MS (the server takes a second firing within 15 s as the same one). The stills that go
  * with it are the highest-scoring looks that crossed the line, at most MAX_STILLS.
+ *
+ * A look crosses the line only if at least MIN_SKIN of its frame is skin-coloured too (D172): the
+ * model alone gave an empty, dim room 0.91-0.99 on the owner's webcam, with 3% of it skin. Nudity
+ * on camera shows skin; a room, a wall or a covered lens doesn't. The colour test is the YCbCr
+ * skin rule (Chai and Ngan), which holds across light and dark skin; it misses skin under strong
+ * coloured light or near-darkness, where the check then stays quiet rather than accuse anyone.
  */
 import type { StreamLike } from "@/calls/peer";
 
 /** A frame kept as a JPEG: a Blob in the web app, a file in the app's cache on phones. */
 export type Still = Blob | { uri: string };
 
-/** One look at the video: the score (0 to 1), and the frame as a JPEG if it crossed the line. */
-export type Sample = { score: number; still: Still | null };
+/**
+ * One look at the video: the model's score (0 to 1), the share of the frame that's skin-coloured
+ * (0 to 1), and the frame as a JPEG if the look crossed the line.
+ */
+export type Sample = { score: number; skin: number; still: Still | null };
 
 /** The model on this device (check.web.ts; check.ts on Android, 29d). */
 export type CheckModel = {
@@ -34,6 +43,33 @@ export const WINDOW = 3;
 export const NEEDED = 2;
 export const COOLDOWN_MS = 16_000;
 export const MAX_STILLS = 3;
+export const MIN_SKIN = 0.1;
+
+/** Does this look cross the line: the model's score, with enough skin in the frame (D172)? */
+export function crosses(score: number, skin: number): boolean {
+  return score >= THRESHOLD && skin >= MIN_SKIN;
+}
+
+/**
+ * Is this colour skin? The YCbCr rule (Chai and Ngan, 1999): chroma in Cb 77-127 and Cr 133-173,
+ * whatever the brightness. modules/live-check's LiveCheckModule.kt has the same rule.
+ */
+export function isSkin(r: number, g: number, b: number): boolean {
+  const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+  const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+  return cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173;
+}
+
+/** The share of an RGBA frame's pixels (canvas ImageData order) that are skin-coloured. */
+export function skinShare(rgba: ArrayLike<number>): number {
+  const pixels = Math.floor(rgba.length / 4);
+  if (pixels === 0) return 0;
+  let skin = 0;
+  for (let i = 0; i < pixels * 4; i += 4) {
+    if (isSkin(rgba[i] ?? 0, rgba[i + 1] ?? 0, rgba[i + 2] ?? 0)) skin += 1;
+  }
+  return skin / pixels;
+}
 
 export class CheckRunner {
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -86,7 +122,7 @@ export class CheckRunner {
 
   private consider(sample: Sample): void {
     this.recent = [...this.recent, sample].slice(-WINDOW);
-    const over = this.recent.filter((s) => s.score >= THRESHOLD);
+    const over = this.recent.filter((s) => crosses(s.score, s.skin));
     if (over.length < NEEDED || this.now() < this.quietUntil) return;
     const stills = over
       .filter((s): s is Sample & { still: Still } => s.still !== null)

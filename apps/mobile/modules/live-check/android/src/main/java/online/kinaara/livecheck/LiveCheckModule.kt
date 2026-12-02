@@ -30,9 +30,11 @@ import kotlin.math.roundToInt
  * remote track copies the next frame to memory when a look asks for one and lets go of it at once:
  * a hardware decoder can't deliver a frame while another is held. A look classifies the whole
  * frame at 224 x 224, upright, as the web app does (pixels / 255; five classes: drawing, hentai,
- * neutral, porn, sexy) and returns porn and hentai together. A look past the threshold also keeps
- * the frame, at most 640 pixels on its long side, as a JPEG in the app's cache for the server's
- * stills; stills older than two minutes are deleted with each new one, at stop() and at ready().
+ * neutral, porn, sexy) and returns porn and hentai together, with the share of the frame that's
+ * skin-coloured (D172: the YCbCr rule, as src/calls/checkRunner.ts has it). A look past the
+ * threshold with enough skin also keeps the frame, at most 640 pixels on its long side, as a JPEG
+ * in the app's cache for the server's stills; stills older than two minutes are deleted with each
+ * new one, at stop() and at ready().
  */
 class LiveCheckModule : Module() {
   private var interpreter: Interpreter? = null
@@ -50,8 +52,8 @@ class LiveCheckModule : Module() {
     // async functions share that queue's single thread.
     AsyncFunction("ready") Coroutine { -> withContext(Dispatchers.IO) { ready() } }
 
-    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, threshold: Double ->
-      withContext(Dispatchers.IO) { look(pcId, trackId, threshold) }
+    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, threshold: Double, minSkin: Double ->
+      withContext(Dispatchers.IO) { look(pcId, trackId, threshold, minSkin) }
     }
 
     AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
@@ -83,18 +85,18 @@ class LiveCheckModule : Module() {
   }
 
   @Synchronized
-  private fun look(pcId: Int, trackId: String, threshold: Double): Map<String, Any?>? {
+  private fun look(pcId: Int, trackId: String, threshold: Double, minSkin: Double): Map<String, Any?>? {
     ready()
     val model = interpreter ?: return null
     val frames = attach(pcId, trackId) ?: return null
     val grab = frames.grab(WAIT_MS) ?: return null // no picture yet
     try {
-      fillInput(grab.small!!, grab.rotation)
+      val skin = fillInput(grab.small!!, grab.rotation)
       model.run(input, output)
       val probabilities = output[0]
       val score = min(1f, probabilities[PORN] + probabilities[HENTAI]).toDouble()
-      val still = if (score >= threshold) writeStill(grab.big!!, grab.rotation) else null
-      return mapOf("score" to score, "still" to still)
+      val still = if (score >= threshold && skin >= minSkin) writeStill(grab.big!!, grab.rotation) else null
+      return mapOf("score" to score, "skin" to skin, "still" to still)
     } finally {
       grab.release()
     }
@@ -142,10 +144,14 @@ class LiveCheckModule : Module() {
     }
   }
 
-  /** The model's input: the frame upright, RGB, 0 to 1 (BT.601 video range, as WebRTC's frames are). */
-  private fun fillInput(frame: VideoFrame.I420Buffer, rotation: Int) {
+  /**
+   * The model's input: the frame upright, RGB, 0 to 1 (BT.601 video range, as WebRTC's frames are).
+   * Returns the share of its pixels that are skin-coloured.
+   */
+  private fun fillInput(frame: VideoFrame.I420Buffer, rotation: Int): Double {
     val w = frame.width
     val h = frame.height
+    var skin = 0
     input.rewind()
     for (oy in 0 until SIZE) {
       for (ox in 0 until SIZE) {
@@ -158,12 +164,17 @@ class LiveCheckModule : Module() {
           else -> { sx = ox; sy = oy }
         }
         val rgb = rgbAt(frame, sx, sy)
-        input.putFloat(((rgb shr 16) and 0xff) / 255f)
-        input.putFloat(((rgb shr 8) and 0xff) / 255f)
-        input.putFloat((rgb and 0xff) / 255f)
+        val r = (rgb shr 16) and 0xff
+        val g = (rgb shr 8) and 0xff
+        val b = rgb and 0xff
+        if (isSkin(r, g, b)) skin += 1
+        input.putFloat(r / 255f)
+        input.putFloat(g / 255f)
+        input.putFloat(b / 255f)
       }
     }
     input.rewind()
+    return skin.toDouble() / (SIZE * SIZE)
   }
 
   /** The frame upright as a JPEG in the app's cache; its file:// address for the upload. */
@@ -210,6 +221,13 @@ class LiveCheckModule : Module() {
     const val STILL_QUALITY = 85
     const val STILL_LIFE_MS = 120_000L
     const val WAIT_MS = 1_500L
+
+    /** Skin-coloured (D172): YCbCr chroma in Cb 77-127 and Cr 133-173 (Chai and Ngan), any brightness. */
+    fun isSkin(r: Int, g: Int, b: Int): Boolean {
+      val cb = 128f - 0.168736f * r - 0.331264f * g + 0.5f * b
+      val cr = 128f + 0.5f * r - 0.418688f * g - 0.081312f * b
+      return cb in 77f..127f && cr in 133f..173f
+    }
 
     /** One pixel of an I420 frame as 0xRRGGBB (BT.601, video range). */
     fun rgbAt(frame: VideoFrame.I420Buffer, x: Int, y: Int): Int {
