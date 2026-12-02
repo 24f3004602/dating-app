@@ -30,8 +30,12 @@ jobs:
       - name: COCO val2017 (photos of people, for false alarms)
         run: |
           mkdir -p coco
-          curl -sSfL --retry 3 -o val2017.zip https://images.cocodataset.org/zips/val2017.zip
-          curl -sSfL --retry 3 -o annotations.zip https://images.cocodataset.org/annotations/annotations_trainval2017.zip
+          # COCO's own host has no valid certificate for HTTPS; its S3 bucket through Amazon's endpoint has.
+          curl -sSfL --retry 3 -o val2017.zip https://s3.amazonaws.com/images.cocodataset.org/zips/val2017.zip
+          curl -sSfL --retry 3 -o annotations.zip https://s3.amazonaws.com/images.cocodataset.org/annotations/annotations_trainval2017.zip
+          test "$(stat -c %s val2017.zip)" = 815585330
+          echo "f4bbac642086de4f52a3fdda2de5fa2c  annotations.zip" | md5sum -c -
+          md5sum val2017.zip
           unzip -q val2017.zip -d coco
           unzip -q -j annotations.zip annotations/person_keypoints_val2017.json -d coco
           rm val2017.zip annotations.zip
