@@ -1,0 +1,46 @@
+name: check-confirm
+
+# The nudity check's second opinion (D174): Marqo's nsfw-image-detection-384 (Apache-2.0), pinned
+# by revision and SHA-256. Run by hand: PyTorch and TensorFlow only here, never on the laptop.
+# It checks a Keras rebuild against timm, converts it to TFLite for the Android app and to
+# TensorFlow.js weights for the web app, and measures false alarms of nsfwjs alone, Marqo alone
+# and both on COCO val2017's photos of people, as they are and as a cheap webcam might show them.
+# The artifact holds the models, report.json and every look's scores (eval_rows.json).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  confirm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: "3.12"
+      - name: PyTorch (CPU), timm, TensorFlow (CPU) and Keras 2
+        run: |
+          uv venv .venv-confirm
+          uv pip install --python .venv-confirm --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu" "torchvision==0.29.1+cpu"
+          uv pip install --python .venv-confirm "tensorflow-cpu==2.21.0" "tf-keras==2.21.0" "timm==1.0.31" "pillow==13.0.0"
+          .venv-confirm/bin/python -c "import torch, timm, tensorflow as tf; print(torch.__version__, timm.__version__, tf.__version__)"
+      - name: COCO val2017 (photos of people, for false alarms)
+        run: |
+          mkdir -p coco
+          curl -sSfL --retry 3 -o val2017.zip https://images.cocodataset.org/zips/val2017.zip
+          curl -sSfL --retry 3 -o annotations.zip https://images.cocodataset.org/annotations/annotations_trainval2017.zip
+          unzip -q val2017.zip -d coco
+          unzip -q -j annotations.zip annotations/person_keypoints_val2017.json -d coco
+          rm val2017.zip annotations.zip
+          ls coco/val2017 | wc -l
+      - name: Convert, check and measure
+        run: .venv-confirm/bin/python apps/mobile/scripts/confirm_check_model.py out coco
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: check-confirm
+          path: out/
+          retention-days: 7
