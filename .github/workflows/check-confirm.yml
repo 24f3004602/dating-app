@@ -25,27 +25,19 @@ jobs:
         run: |
           uv venv .venv-confirm
           uv pip install --python .venv-confirm --index-url https://download.pytorch.org/whl/cpu "torch==2.14.1+cpu" "torchvision==0.29.1+cpu"
-          uv pip install --python .venv-confirm "tensorflow-cpu==2.21.0" "tf-keras==2.21.0" "timm==1.0.31" "pillow==13.0.0"
+          uv pip install --python .venv-confirm "tensorflow-cpu==2.21.0" "tf-keras==2.21.0" "timm==1.0.31" "pillow==13.0.0" "pyarrow==26.0.1"
           .venv-confirm/bin/python -c "import torch, timm, tensorflow as tf; print(torch.__version__, timm.__version__, tf.__version__)"
       - name: COCO val2017 (photos of people, for false alarms)
         run: |
+          # The Hugging Face mirror (COCO's own host refuses GitHub's runners with 503), pinned by
+          # revision and each file's SHA-256.
           mkdir -p coco
-          # COCO's own host has no valid certificate for HTTPS; its S3 bucket through Amazon's endpoint
-          # has, but throttles runners at times (503): back off, then COCO's own host. Either way
-          # each archive must match its published MD5.
-          get() {
-            curl -sSfL --retry 6 --retry-delay 20 --retry-all-errors -o "$1" "https://s3.amazonaws.com/images.cocodataset.org/$2" ||
-              curl -sSfL --retry 4 --retry-delay 20 --retry-all-errors -o "$1" "http://images.cocodataset.org/$2"
-          }
-          get val2017.zip zips/val2017.zip
-          get annotations.zip annotations/annotations_trainval2017.zip
-          echo "442b8da7639aecaf257c1dceb8ba8c80  val2017.zip" > coco.md5
-          echo "f4bbac642086de4f52a3fdda2de5fa2c  annotations.zip" >> coco.md5
-          md5sum -c coco.md5
-          unzip -q val2017.zip -d coco
-          unzip -q -j annotations.zip annotations/person_keypoints_val2017.json -d coco
-          rm val2017.zip annotations.zip
-          ls coco/val2017 | wc -l
+          base=https://huggingface.co/datasets/detection-datasets/coco/resolve/cf0b22332314a937e9dc8a1957b21725430bb41d/data
+          curl -sSfL --retry 4 --retry-delay 15 -o coco/val-0.parquet "$base/val-00000-of-00002-c4f2e391ee4aba11.parquet"
+          curl -sSfL --retry 4 --retry-delay 15 -o coco/val-1.parquet "$base/val-00001-of-00002-7af5414a3b178949.parquet"
+          echo "dc7a465827eab75e825eb38c9993e6b04fcf918fc2f034504d5760aedfa71d7c  coco/val-0.parquet" > coco.sha256
+          echo "fa7fcf60b688c5555b92778ca9654da9400c72d1612b09f3a094a18266e8d859  coco/val-1.parquet" >> coco.sha256
+          sha256sum -c coco.sha256
       - name: Convert, check and measure
         run: .venv-confirm/bin/python apps/mobile/scripts/confirm_check_model.py out coco
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

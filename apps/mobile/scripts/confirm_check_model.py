@@ -22,7 +22,10 @@ TensorFlow. It
    bilinear), and the frame's skin share (YCbCr, D172). The report counts the looks that would cross
    the line for nsfwjs alone, Marqo alone and both, at several thresholds.
 
-Usage: python confirm_check_model.py <output dir> [<coco dir with val2017/ and person_keypoints_val2017.json>]
+COCO val2017 comes from the Hugging Face mirror detection-datasets/coco (Parquet, pinned by SHA-256 in
+the workflow): COCO's own download host refuses GitHub's runners (503).
+
+Usage: python confirm_check_model.py <output dir> [<folder with COCO val2017's Parquet files>]
 """
 
 from __future__ import annotations
@@ -66,7 +69,7 @@ NSFW = 0  # config.json's label_names: ["NSFW", "SFW"]
 MAX_KERAS_DIFF = 2e-3
 MAX_TFLITE_DIFF = 0.01
 MAX_PERSON_IMAGES = 1500
-MIN_PERSON_AREA = 0.15
+MIN_PERSON_AREA = 0.1
 APP_MAX_WIDTH = 640
 NSFWJS_THRESHOLDS = [0.7, 0.8, 0.85, 0.9, 0.95]
 MARQO_THRESHOLDS = [0.5, 0.6, 0.7, 0.8, 0.9]
@@ -334,17 +337,32 @@ def marqo_input(frame: np.ndarray) -> np.ndarray:
     return (resized / 255 - 0.5) / 0.5
 
 
-def person_images(coco: Path) -> list[Path]:
-    spec = json.loads((coco / "person_keypoints_val2017.json").read_text(encoding="utf-8"))
-    sizes = {im["id"]: (im["width"] * im["height"], im["file_name"]) for im in spec["images"]}
-    best: dict[int, float] = {}
-    for a in spec["annotations"]:
-        if a.get("iscrowd"):
-            continue
-        area = a["bbox"][2] * a["bbox"][3] / sizes[a["image_id"]][0]
-        best[a["image_id"]] = max(best.get(a["image_id"], 0.0), area)
-    chosen = sorted(i for i, area in best.items() if area >= MIN_PERSON_AREA)[:MAX_PERSON_IMAGES]
-    return [coco / "val2017" / sizes[i][1] for i in chosen]
+def person_images(coco: Path) -> list[tuple[str, bytes]]:
+    """(id, JPEG bytes) of the photos where one person covers at least MIN_PERSON_AREA (COCO's
+    segmentation area, so the outline, not the box)."""
+    import pyarrow.parquet as pq
+
+    chosen: list[tuple[str, bytes]] = []
+    for path in sorted(coco.glob("*.parquet")):
+        table = pq.read_table(path)
+        meta = json.loads((table.schema.metadata or {}).get(b"huggingface", b"{}"))
+        features = meta.get("info", {}).get("features", {})
+        names = features.get("objects", {}).get("feature", {}).get("category", {}).get("names")
+        if names is None:  # a sequence of structs, or a struct of sequences
+            names = features.get("objects", {}).get("category", {}).get("feature", {}).get("names")
+        person = names.index("person") if names else 0
+        print(path.name, table.num_rows, "rows; columns", table.column_names, "; person =", person, flush=True)
+        for row in table.to_pylist():
+            objects = row["objects"]
+            if isinstance(objects, dict):  # a struct of lists
+                objects = [dict(zip(objects, values, strict=True)) for values in zip(*objects.values(), strict=True)]
+            frame_area = row["width"] * row["height"]
+            areas = [o["area"] for o in objects if o["category"] == person]
+            if areas and max(areas) / frame_area >= MIN_PERSON_AREA:
+                chosen.append((str(row["image_id"]), row["image"]["bytes"]))
+            if len(chosen) >= MAX_PERSON_IMAGES:
+                return chosen
+    return chosen
 
 
 # --- the run -----------------------------------------------------------------------------------------
@@ -445,11 +463,11 @@ def main() -> int:
         for start in range(0, len(images), 16):
             group = images[start : start + 16]
             frames, keys = [], []
-            for path in group:
-                rgb = np.asarray(Image.open(path).convert("RGB"))
+            for image_id, jpeg in group:
+                rgb = np.asarray(Image.open(io.BytesIO(jpeg)).convert("RGB"))
                 for variant in VARIANTS:
                     frames.append(app_frame(degrade(rgb, variant, rng)))
-                    keys.append((path.stem, variant))
+                    keys.append((image_id, variant))
             n_in = np.stack([nsfwjs_input(f) for f in frames])
             m_in = np.stack([marqo_input(f) for f in frames])
             n_out = nsfwjs.predict(n_in, verbose=0)
