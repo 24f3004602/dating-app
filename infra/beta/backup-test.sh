@@ -114,6 +114,8 @@ check "gpg is installed" "command -v gpg > /dev/null"
 keys="$work/keys"
 BACKUP_KEY_FILE="$keys/public.asc" sh "$keyscript" new "$keys/owner" > "$work/key.log" 2>&1; s=$?
 check "key: made (public key, private key, passphrase)" "[ $s -eq 0 ] && [ -s '$keys/public.asc' ] && [ -s '$keys/owner/private-key.asc' ] && [ -s '$keys/owner/passphrase.txt' ]"
+# When it fails, the key script's own words (gpg's errors; a throwaway key, no passphrase in them).
+[ $s -eq 0 ] || { echo "     key.log (exit $s):"; sed 's/^/       /' "$work/key.log"; gpg --version | head -n 1 | sed 's/^/       /'; }
 BACKUP_KEY_FILE="$keys/public.asc" sh "$keyscript" new "$keys/again" > "$work/key2.log" 2>&1; s=$?
 check "key: an existing key is never replaced" "[ $s -ne 0 ] && [ ! -e '$keys/again/private-key.asc' ]"
 echo wrong > "$work/wrong.txt"
