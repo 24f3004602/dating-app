@@ -66,10 +66,11 @@ test("LANG-4: the 16 lines the owner reviewed (2026-11-13) are used word for wor
   assert.ok(hi.route.towards);
 });
 
-test("LANG-5: only the landing page's own path is Hindi", () => {
-  assert.equal(langForPath("/hi"), "hi");
-  assert.equal(langForPath("/hi/"), "hi");
-  for (const path of ["/", "/privacy", "/terms", "/hi/anything", "/hindi", "/admin", "/waitlist/confirm"]) assert.equal(langForPath(path), "en", path);
+test("LANG-5: only the Hindi pages' own paths are Hindi: the landing page and the safety guide (D180)", () => {
+  for (const path of ["/hi", "/hi/", "/hi/safety", "/hi/safety/"]) assert.equal(langForPath(path), "hi", path);
+  for (const path of ["/", "/privacy", "/terms", "/safety", "/hi/anything", "/hi/safety/more", "/hindi", "/admin", "/waitlist/confirm"]) {
+    assert.equal(langForPath(path), "en", path);
+  }
 });
 
 test("LANG-6: the way into the app speaks the page's language, and the Hindi page says the app is in English", () => {

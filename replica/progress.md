@@ -9,6 +9,7 @@ Kept short (CLAUDE.md). Each stage's full status and build logs up to 2026-11-24
 The owner's request ("fix these"): Live calls kept out of screen recordings on Android, members' optional second sign-in step, the safety guide on the website, and the TalkBack checks on a phone. Plan: 30a the screen guard, 30b the website's guide, 30c the second step, 30d the phone pass (TalkBack and 30a on a device). Releases wait for the owner's go.
 
 - **30a, Live calls kept out of screenshots on Android (D179): built and tested here.** FLAG_SECURE on the app's window while the other person's video is on screen (connecting or live), from the app's own Android module; chats stay capturable (evidence). App 303 passed (LIVE-GUARD-1..4), `tsc`, 6 mutants caught. Not yet: the Android build in CI, a call on a phone (DEVICE-GUARD-1).
+- **30b, the safety guide on the website (26b, D180): built and tested here.** `/safety` and `/hi/safety`: the app's guide for anyone, helplines as phone links, from both home pages and every document; the home pages also link `/delete-account`. Website 52 passed (SAFE-WEB-1..4), `tsc`; both pages checked in Chrome at three widths (no overflow, CSP error or axe violation). **Waiting for the owner:** the Hindi review (`hindi-review.md` rows 72-117) before release.
 
 ## Stage 29, all of India and LGBTQ+ members (D160): live
 
@@ -140,7 +141,7 @@ Started 2026-11-24 at the owner's "continue for next task".
 
 - **On devices:** TalkBack itself (NAT-1, NAT-TOUR-1, and NAT-GUIDE-1's listening part); the app's 3D welcome on a phone (21b; phones keep the flat map, D131); a full-screen ad seen on the phone (NAT-ADS-1, which needs an account with introductions); the web app's tour heard in a phone's browser; the top bar's title on the match moment (20e).
 - **Google sign-in (GOOGLE-M1):** a sign-in in the web app, someone new through Google, deleting through Google.
-- **Not started:** 21c (the match moment and the empty day in 3D); 21d (Blender models through blender-mcp, after the owner's setup); 26b (the safety guide on the website, with its Hindi reviewed); blocking screen capture during Live calls on Android (T38); members' optional second factor (after the launch preparation, D146); the landing page's link to `/delete-account` (with the next Hindi batch).
+- **Not started:** 21c (the match moment and the empty day in 3D); 21d (Blender models through blender-mcp, after the owner's setup); 26b (the safety guide on the website: built in 30b, its Hindi waits for review); blocking screen capture during Live calls on Android (T38); members' optional second factor (after the launch preparation, D146); the landing page's link to `/delete-account` (built in 30b, released with its Hindi).
 - **Small:** the hero's ring outlines look slightly rough at a phone's density (21a); a few literal numbers outside the design tokens (20e); QR codes for staff enrolment, WebAuthn passkeys for staff and a member device list (14a, 14b); the owner's own test account from the first Live phone test (keep or delete).
 
 ## Next

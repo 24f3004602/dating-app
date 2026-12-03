@@ -44,7 +44,9 @@ test("WEB-FONT-1: every font file fonts.css loads is here, small, with its licen
 test("WEB-FONT-2: the Devanagari subset covers every Devanagari letter in the site's source", () => {
   const covered = new Set(readFileSync(join(web, "scripts/devanagari-text.txt"), "utf8"));
   const missing = new Set();
-  for (const file of [...sources(join(web, "app")), ...sources(join(web, "lib"))]) {
+  // The safety guide's words are shown in the system's fonts, as the documents are (D180).
+  const systemFonts = new Set([join(web, "lib/safetyGuide.ts")]);
+  for (const file of [...sources(join(web, "app")), ...sources(join(web, "lib"))].filter((f) => !systemFonts.has(f))) {
     for (const ch of readFileSync(file, "utf8")) {
       if (/[ऀ-ॿ]/.test(ch) && !covered.has(ch)) missing.add(`${ch} (${file})`);
     }

@@ -12,7 +12,10 @@ export function messages(lang: Lang): Messages {
   return ALL[lang];
 }
 
-/** The page's language from the request's path: only the landing page has a Hindi version. */
+/** The pages in Hindi: the landing page (D120) and the safety guide (D180). */
+const HINDI_PATHS = new Set(["/hi", "/hi/safety"]);
+
+/** The page's language from the request's path. */
 export function langForPath(pathname: string): Lang {
-  return pathname === "/hi" || pathname === "/hi/" ? "hi" : "en";
+  return HINDI_PATHS.has(pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname) ? "hi" : "en";
 }

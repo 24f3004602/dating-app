@@ -9,6 +9,7 @@ import { APP_URL, BRAND, BRAND_DEVANAGARI } from "@/lib/config";
 import { heroSceneEnabled } from "@/lib/heroScene";
 import { heroVideoConfig } from "@/lib/heroVideo";
 import { HOME, type Lang, messages } from "@/lib/i18n";
+import { SAFETY_PATH } from "@/lib/safetyGuide";
 
 import styles from "./landing.module.css";
 
@@ -158,12 +159,19 @@ export function LandingView({ lang }: { lang: Lang }) {
             {t.footer.close}
           </p>
           <p>
+            <Link href={SAFETY_PATH[lang]}>{t.footer.safety}</Link>
+          </p>
+          <p>
             <Link href="/complaints" hrefLang={docLang}>
               {t.footer.complaints}
             </Link>{" "}
             ·{" "}
             <Link href="/android" hrefLang={docLang}>
               {t.footer.android}
+            </Link>{" "}
+            ·{" "}
+            <Link href="/delete-account" hrefLang={docLang}>
+              {t.footer.deleteAccount}
             </Link>
             {t.footer.note}
           </p>

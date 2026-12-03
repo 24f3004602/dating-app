@@ -62,6 +62,10 @@ export type Messages = {
      * and the Android download (D154), both in English; `note` says so where needed. */
     complaints: string;
     android: string;
+    /** The deletion page (D150), in English too; linked from the home page since D180. */
+    deleteAccount: string;
     note: string;
+    /** The safety guide in the page's own language (D180). */
+    safety: string;
   };
 };

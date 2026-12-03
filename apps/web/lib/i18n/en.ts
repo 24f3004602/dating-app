@@ -88,6 +88,8 @@ export const en: Messages = {
     close: ". Full documents will follow.",
     complaints: "Complaints and the grievance officer",
     android: "The Android app",
+    deleteAccount: "Delete your account",
     note: "",
+    safety: "Safety guide: staying safe, and who to call",
   },
 };

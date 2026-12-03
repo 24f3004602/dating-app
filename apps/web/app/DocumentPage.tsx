@@ -52,7 +52,8 @@ export function DocumentPage({
           <Link href="/privacy">Privacy notice</Link> ·{" "}
           <Link href="/android">Android app</Link> ·{" "}
           <Link href="/delete-account">Delete your account</Link> ·{" "}
-          <Link href="/complaints">Complaints</Link>
+          <Link href="/complaints">Complaints</Link> ·{" "}
+          <Link href="/safety">Safety guide</Link>
         </p>
       </footer>
     </>

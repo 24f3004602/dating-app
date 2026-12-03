@@ -99,9 +99,60 @@ Write a better version in the last column, or "OK". Leave it empty if unsure.
 | 68 | शिकायतें और शिकायत अधिकारी | Complaints and the grievance officer | the footer's second line: the link to the complaints page (stage 28d, D155; the IT Rules want it reachable from the home page). शिकायत अधिकारी: the grievance officer | OK (reviewed 2026-11-25) |
 | 69 | एंड्रॉयड ऐप | The Android app | the footer's second line: the link to the download page (D154). Or "Android ऐप", in Latin letters? | OK (reviewed 2026-11-25) |
 | 70 |  (दोनों पेज अंग्रेज़ी में) | (nothing in English) | after those two links: both pages are in English, as row 67 says of the documents | OK (reviewed 2026-11-25) |
-| 71 | अगला स्टेशन: आपका शहर | Next stop: your city | the heading over the first join form, replacing row 13's "Delhi NCR" now that Kinaara is open across India (stage 29a, D162) | waiting for the owner's review |
+| 71 | अगला स्टेशन: आपका शहर | Next stop: your city | the heading over the first join form, replacing row 13's "Delhi NCR" now that Kinaara is open across India (stage 29a, D162) | OK (reviewed 2026-12-02) |
 
-**Afterwards (engineering):** corrections go into `apps/web/lib/i18n/hi.ts`; then
+**New on 2026-12-03 (D180): the home page's footer and the safety guide in Hindi (`/hi/safety`).** The guide says what the app's English guide says; the app's own labels stay in English, in quotes. Numbers are phone links.
+
+| # | Hindi | English | Where it shows | Your version or "OK" |
+| --- | --- | --- | --- | --- |
+| 72 | सुरक्षा गाइड: सुरक्षित कैसे रहें, और किसे कॉल करें | Safety guide: staying safe, and who to call | the home page's footer: the link to the Hindi safety guide (D180) | waiting for the owner's review |
+| 73 | अपना अकाउंट डिलीट करें | Delete your account | the footer's second line: the link to the deletion page, in English (D150, D180) | waiting for the owner's review |
+| 74 |  (ये पेज अंग्रेज़ी में हैं) | (nothing in English) | after the three English pages' links; replaces row 70's "(दोनों पेज अंग्रेज़ी में)" now that there are three | waiting for the owner's review |
+| 75 | सुरक्षा गाइड | Safety guide | the guide's browser tab and main heading | waiting for the owner's review |
+| 76 | चैट, कॉल और मुलाक़ात के दौरान अपना ध्यान कैसे रखें, और भारत में मदद के लिए किसे कॉल करें। | How to look after yourself while you chat, call and meet, and who to call in India. | the guide's description (search results, link previews) | waiting for the owner's review |
+| 77 | टेस्ट वर्ज़न | Test version | the badge in the guide's top band | waiting for the owner's review |
+| 78 | चैट, कॉल और मुलाक़ात के दौरान अपना ध्यान कैसे रखें, और कुछ ग़लत हो जाए तो मदद कहाँ से लें। | How to look after yourself while you chat, call and meet, and where to get help if something goes wrong. | the guide's first line | waiting for the owner's review |
+| 79 | अभी ख़तरे में हैं? 112 पर कॉल करें, यह भारत का इमरजेंसी नंबर है। | In danger right now? Call 112, India's emergency number. | the emergency line, 112 a phone link | waiting for the owner's review |
+| 80 | किसी को जानना | Getting to know someone | section 1's heading | waiting for the owner's review |
+| 81 | जल्दी न करें। जब तक आपको न लगे कि आप उन्हें जानते हैं, ऐप में ही चैट करते रहें: अपना नंबर देने या किसी दूसरे ऐप पर जाने की कोई जल्दी नहीं है। | Take your time. Keep chatting in the app until you feel you know them: there's no rush to share your number or move to another app. | section 1, point 1 | waiting for the owner's review |
+| 82 | हम हर नई फ़ोटो किसी को दिखने से पहले जाँचते हैं, पर यह पक्का नहीं कर सकते कि फ़ोटो में वही इंसान है, जिससे आप बात कर रहे हैं। | We review new photos before anyone sees them, but we can't confirm that they show the person you're talking to. | section 1, point 2 | waiting for the owner's review |
+| 83 | जब तक किसी पर भरोसा न हो जाए, अपने घर का पता, काम की जगह और रोज़ का रूटीन अपने तक ही रखें। | Keep your home address, workplace and daily routine to yourself until you trust someone. | section 1, point 3 | waiting for the owner's review |
+| 84 | सावधान रहें, अगर कोई आपको जल्दी से किसी दूसरे ऐप पर ले जाना चाहे, शुरू में ही आपके पैसों या परिवार के बारे में पूछे, या उसकी कहानी बार-बार बदलती रहे। | Take care if someone rushes you to another app, asks early about your money or family, or tells a story that keeps changing. | section 1, point 4 | waiting for the owner's review |
+| 85 | पैसे और धोखाधड़ी | Money and scams | section 2's heading | waiting for the owner's review |
+| 86 | ऐप पर मिले किसी इंसान को कभी पैसे, गिफ़्ट कार्ड या क्रिप्टो न भेजें, वजह कितनी भी ज़रूरी लगे: अस्पताल का बिल, कस्टम्स में अटका पार्सल, कोई टिकट या पक्के मुनाफ़े वाला निवेश। | Never send money, gift cards or crypto to someone you met in the app, however urgent the reason: a hospital bill, a parcel stuck at customs, a ticket or a sure investment. | section 2, point 1 | waiting for the owner's review |
+| 87 | आपका UPI PIN सिर्फ़ पेमेंट करने के लिए है। आपको पैसे भेजने के लिए किसी को न उसकी ज़रूरत होती है, न किसी OTP की। | Your UPI PIN is only for paying. Nobody needs it, or an OTP, to send you money. | section 2, point 2 | waiting for the owner's review |
+| 88 | ऐप पर मिले किसी इंसान के कहने पर कोई ऐप इंस्टॉल न करें, अपनी स्क्रीन शेयर न करें और कोई QR कोड स्कैन न करें। | Don't install an app, share your screen or scan a QR code because someone you met in the app asked you to. | section 2, point 3 | waiting for the owner's review |
+| 89 | हमारी टीम आपसे कभी आपका पासवर्ड, ईमेल पर भेजा गया कोड या आपका UPI PIN नहीं माँगेगी। | Our team will never ask for your password, a code we've emailed you or your UPI PIN. | section 2, point 4 | waiting for the owner's review |
+| 90 | वीडियो कॉल पर | On video calls | section 3's heading | waiting for the owner's review |
+| 91 | हम कॉल रिकॉर्ड नहीं करते, पर दूसरा इंसान आपको बताए बिना कर सकता है। ऐसा कुछ न दिखाएँ और न कहें, जिसका किसी के पास रह जाना आप न चाहें। | We don't record calls, but the other person could, without you knowing. Don't show or say anything you wouldn't want kept. | section 3, point 1 | waiting for the owner's review |
+| 92 | उनका वीडियो तब तक छिपा रहता है, जब तक आप उसे देखना न चुनें। आप किसी भी पल कॉल ख़त्म कर सकते हैं, आगे बढ़ सकते हैं या रिपोर्ट कर सकते हैं, और रिपोर्ट करते ही कॉल उसी पल ख़त्म हो जाती है। | Their video stays hidden until you choose to see it. You can end the call, move on or report at any moment, and a report ends the call at once. | section 3, point 2 | waiting for the owner's review |
+| 93 | अगर कोई धमकी दे कि पैसे न देने पर वह आपकी रिकॉर्डिंग या फ़ोटो फैला देगा, तो जवाब देना बंद करें और कुछ भी न दें, थोड़ी-सी रक़म भी नहीं। स्क्रीनशॉट सँभालकर रखें, ऐप में उसकी रिपोर्ट करें, और cybercrime.gov.in पर या 1930 पर इसकी शिकायत करें। | If someone threatens to share a recording or photo of you unless you pay, stop replying and don't pay anything, not even a small amount. Keep screenshots, report them in the app, and report it at cybercrime.gov.in or on 1930. | section 3, point 3 | waiting for the owner's review |
+| 94 | आमने-सामने मिलना | Meeting in person | section 4's heading | waiting for the owner's review |
+| 95 | पहली कुछ डेट्स के लिए किसी भीड़-भाड़ वाली, सार्वजनिक जगह पर मिलें, जैसे कोई कैफ़े। | Meet somewhere busy and public, like a café, for the first few dates. | section 4, point 1 | waiting for the owner's review |
+| 96 | किसी दोस्त को बताएँ कि आप किससे, कहाँ और कब मिल रहे हैं, और बाद में उन्हें अपनी ख़ैर-ख़बर दें। | Tell a friend who you're meeting, where and when, and check in with them afterwards. | section 4, point 2 | waiting for the owner's review |
+| 97 | आने-जाने का इंतज़ाम खुद करें: अपनी गाड़ी, मेट्रो या खुद बुक की हुई कैब, और सफ़र की जानकारी किसी दोस्त से शेयर करें। | Get there and back on your own: your own vehicle, the metro or a cab you booked yourself, with the trip shared with a friend. | section 4, point 3 | waiting for the owner's review |
+| 98 | अपना फ़ोन चार्ज रखें और अपनी ड्रिंक पर नज़र रखें। | Keep your phone charged and your drink in sight. | section 4, point 4 | waiting for the owner's review |
+| 99 | आप जब चाहें, जा सकते हैं। आप किसी को दूसरी डेट या कुछ और देने के लिए बाध्य नहीं हैं, और किसी भी पल मना कर सकते हैं। | You can leave whenever you want. You don't owe anyone a second date or anything else, and you can say no at any point. | section 4, point 5 | waiting for the owner's review |
+| 100 | अगर कुछ ग़लत हो जाए | If something goes wrong | section 5's heading | waiting for the owner's review |
+| 101 | किसी को ब्लॉक करने पर आप दोनों ऐप में कहीं भी एक-दूसरे को फिर नहीं दिखेंगे; आपके बीच का मैच भी ख़त्म हो जाता है। | Block someone and you won't see each other anywhere in the app again; a match between you ends too. | section 5, point 1 | waiting for the owner's review |
+| 102 | जो भी बात आपको परेशान करे, उसकी रिपोर्ट करें, चाहे आपको पक्का न हो: उनकी प्रोफ़ाइल के आख़िर में, चैट में “More options” के अंदर, या कॉल के दौरान। रिपोर्ट गोपनीय रहती हैं, और अपनी रिपोर्ट का हाल आप “Safety” में देख सकते हैं। | Report anything that worries you, even if you're not sure: at the end of their profile, under More options in a chat, or during a call. Reports are private, and you can follow yours under Safety. | section 5, point 2 | waiting for the owner's review |
+| 103 | अगर ऐप पर कोई 18 साल से कम उम्र का लगे, तो उसकी रिपोर्ट करें। | If someone in the app might be under 18, report them. | section 5, point 3 | waiting for the owner's review |
+| 104 | अगर आपके पैसे गए हैं, तो तुरंत 1930 पर कॉल करें: जितनी जल्दी शिकायत होगी, पैसे रोकने की उम्मीद उतनी ही ज़्यादा होगी। | If you've lost money, call 1930 straight away: the sooner it's reported, the better the chance of stopping it. | section 5, point 4 | waiting for the owner's review |
+| 105 | किसे कॉल करें | Who to call | the helplines' heading | waiting for the owner's review |
+| 106 | इन नंबरों पर कॉल मुफ़्त है। | Calls to these numbers are free. | under it | waiting for the owner's review |
+| 107 | इमरजेंसी | Emergency | the helpline 112's name | waiting for the owner's review |
+| 108 | पुलिस, फ़ायर ब्रिगेड या एम्बुलेंस, भारत में कहीं भी, किसी भी समय। | Police, fire or an ambulance, anywhere in India, any time. | what 112 is for | waiting for the owner's review |
+| 109 | महिला हेल्पलाइन | Women Helpline | the helpline 181's name | waiting for the owner's review |
+| 110 | घर में या बाहर हिंसा या उत्पीड़न झेल रही महिलाओं के लिए मदद, किसी भी समय। यह आपको पुलिस, अस्पताल या क़ानूनी मदद से जोड़ सकती है। | Help for women facing violence or harassment, at home or outside, any time. It can connect you to the police, a hospital or legal help. | what 181 is for | waiting for the owner's review |
+| 111 | साइबर क्राइम हेल्पलाइन | Cyber Crime Helpline | the helpline 1930's name | waiting for the owner's review |
+| 112 | ऑनलाइन धोखाधड़ी में गए पैसों के लिए। ब्लैकमेल और दूसरे ऑनलाइन अपराधों की शिकायत राष्ट्रीय पोर्टल, cybercrime.gov.in पर की जा सकती है। | For money lost to online fraud. Blackmail and other online crimes can be reported on the national portal, cybercrime.gov.in. | what 1930 is for | waiting for the owner's review |
+| 113 | टेली मानस | Tele MANAS | the helpline 14416's name | waiting for the owner's review |
+| 114 | अगर आप परेशान, बेचैन या उदास हैं, तो किसी से बात करने के लिए, किसी भी समय, आपकी भाषा में। | Someone to talk to if you're upset, anxious or low, any time, in your language. | what 14416 is for | waiting for the owner's review |
+| 115 | नंबर भारत सरकार के स्रोतों से हैं, नवंबर 2026 में जाँचे गए। | Numbers from Government of India sources, checked in November 2026. | under the helplines | waiting for the owner's review |
+| 116 | यही गाइड ऐप में भी है, अंग्रेज़ी में: “You”, फिर “Safety”। | The same guide is in the app, under You, then Safety. | the guide's last line: the app's labels quoted in English | waiting for the owner's review |
+| 117 |  (अंग्रेज़ी में) | (nothing in English) | after the guide's link to the complaints page (row 68), which is in English | waiting for the owner's review |
+
+**Afterwards (engineering):** corrections go into `apps/web/lib/i18n/hi.ts` (the guide's into `apps/web/lib/safetyGuide.ts`, which uses the system's fonts: no font build); then
 `node scripts/devanagari-text.mjs` and `scripts/build_fonts.py` (the Devanagari fonts
 hold only the letters the page uses; a test checks); then the website goes live with
 the `beta-images` workflow and the owner's go (`deploy.md`).
