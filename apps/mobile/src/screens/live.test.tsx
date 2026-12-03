@@ -345,3 +345,41 @@ test("LIVE-CHECK-APP-8: the person the check fired on is told on their own stage
   expect(await screen.findByText(fill(t.live.youWereWarned, { name: "Rohan" }), undefined, { timeout: 5000 })).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: t.live.end }));
 });
+
+// --- Screenshots and screen recordings (T38, D179) -------------------------------------------
+
+test("LIVE-GUARD-1: the window is protected while their video is on screen, and only then", async () => {
+  const protectScreen = jest.fn(async (_on: boolean) => true);
+  const { api } = oneCall({});
+  await renderWithApp(<SignedIn><LiveScreen rtc={{ ...connectingRtc(), protectScreen }} /></SignedIn>, api);
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.start }));
+  await screen.findByRole("button", { name: t.live.show }, { timeout: 5000 }); // their video, covered
+  expect(protectScreen.mock.calls).toEqual([[true]]); // not in the lobby or while waiting
+  await fireEvent.press(screen.getByRole("button", { name: t.live.end }));
+  await waitFor(() => expect(protectScreen.mock.calls).toEqual([[true], [false]]));
+});
+
+test("LIVE-GUARD-1b: protected while connecting too: their video can arrive before the call counts as live", async () => {
+  const protectScreen = jest.fn(async (_on: boolean) => true);
+  const link = { state: "new", remote: null, offer: jest.fn(), answer: jest.fn(async () => "v=0 answer"), accept: jest.fn(), onChange: () => () => undefined, close: jest.fn() };
+  const { api } = oneCall({});
+  await renderWithApp(<SignedIn><LiveScreen rtc={{ ...fakeRtc(), link: jest.fn(() => link as never), protectScreen }} /></SignedIn>, api);
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.start }));
+  expect(await screen.findByText(fill(t.live.connecting, { name: "Rohan" }), undefined, { timeout: 5000 })).toBeTruthy();
+  expect(protectScreen.mock.calls).toEqual([[true]]);
+  await fireEvent.press(screen.getByRole("button", { name: t.live.end }));
+  await waitFor(() => expect(protectScreen.mock.calls).toEqual([[true], [false]]));
+});
+
+test("LIVE-GUARD-2: a switch that fails never stops the call", async () => {
+  const protectScreen = jest.fn(async (_on: boolean) => {
+    throw new Error("no window");
+  });
+  const { api } = oneCall({});
+  await renderWithApp(<SignedIn><LiveScreen rtc={{ ...connectingRtc(), protectScreen }} /></SignedIn>, api);
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.start }));
+  await fireEvent.press(await screen.findByRole("button", { name: t.live.show }, { timeout: 5000 }));
+  expect(screen.queryByText(fill(t.live.hidden, { name: "Rohan" }))).toBeNull();
+  expect(protectScreen).toHaveBeenCalledWith(true);
+  await fireEvent.press(screen.getByRole("button", { name: t.live.end }));
+});

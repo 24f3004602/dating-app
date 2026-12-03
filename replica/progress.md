@@ -1,10 +1,16 @@
 # Progress
 
-Updated: 2026-12-02
+Updated: 2026-12-03
 
 Kept short (CLAUDE.md). Each stage's full status and build logs up to 2026-11-24 are in git history (`git log -p -- replica/progress.md`); evidence is in `test-plan.md` (Results), decisions in `decision-log.md`, bugs in `bugs.md`.
 
-## Current phase: stage 29, all of India and LGBTQ+ members (D160)
+## Current phase: stage 30, the owner's four fixes (2026-12-03)
+
+The owner's request ("fix these"): Live calls kept out of screen recordings on Android, members' optional second sign-in step, the safety guide on the website, and the TalkBack checks on a phone. Plan: 30a the screen guard, 30b the website's guide, 30c the second step, 30d the phone pass (TalkBack and 30a on a device). Releases wait for the owner's go.
+
+- **30a, Live calls kept out of screenshots on Android (D179): built and tested here.** FLAG_SECURE on the app's window while the other person's video is on screen (connecting or live), from the app's own Android module; chats stay capturable (evidence). App 303 passed (LIVE-GUARD-1..4), `tsc`, 6 mutants caught. Not yet: the Android build in CI, a call on a phone (DEVICE-GUARD-1).
+
+## Stage 29, all of India and LGBTQ+ members (D160): live
 
 The owner's request of 2026-11-25: all of India instead of Delhi NCR; a blue tick for verified members; an existing model to spot nudity in Live calls with strangers (a warning, then the profile held for staff, a confirmed case banned; never in calls between matches); Live pairing by preference; support for the LGBTQ+ community. The owner's choices: the blue tick is a selfie our staff check against the profile's photos; the nudity check may keep up to 3 still frames (only when it fires, admins only, deleted 30 days after the decision); LGBTQ+ and all of India first; the server: later. Plan: 29a LGBTQ+ and all of India, 29b the blue tick, 29c the nudity check in the web app, 29d on Android, 29e the documents' next version. Each release waits for the owner's go, and none of 29 before the privacy notice says what it adds.
 

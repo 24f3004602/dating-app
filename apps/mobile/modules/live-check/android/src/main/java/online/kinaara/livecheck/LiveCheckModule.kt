@@ -2,9 +2,11 @@ package online.kinaara.livecheck
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.view.WindowManager
 import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.WebRTCModule
 import expo.modules.kotlin.functions.Coroutine
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.tensorflow.lite.Interpreter
@@ -64,6 +66,19 @@ class LiveCheckModule : Module() {
     }
 
     AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
+
+    // Live's calls stay out of screenshots, screen recordings and the recent-apps preview (T38,
+    // D179): FLAG_SECURE on the app's window while the other person's video is on screen
+    // (src/calls/screenGuard.ts). False when there's no window to protect.
+    AsyncFunction("protectScreen") { on: Boolean ->
+      val window = appContext.currentActivity?.window ?: return@AsyncFunction false
+      if (on) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+      } else {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+      }
+      true
+    }.runOnQueue(Queues.MAIN)
 
     OnDestroy {
       stop()

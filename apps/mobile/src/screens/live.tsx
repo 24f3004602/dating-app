@@ -23,6 +23,7 @@ import { liveApi, liveKeys, useAcceptLiveRules, useLive, useLiveSettings, type L
 import { messageFor } from "@/api/messages";
 import { useAuth } from "@/auth/AuthProvider";
 import { rtcSupported } from "@/calls/rtc";
+import { useScreenGuard } from "@/calls/screenGuard";
 import type { CallOut, LiveRtc } from "@/calls/session";
 import { platformRtc, useLiveSession } from "@/calls/useLiveSession";
 import { VideoView } from "@/calls/VideoView";
@@ -179,6 +180,8 @@ function Stage({ rtc }: { rtc?: LiveRtc }) {
   const router = useRouter();
   const live = useLive();
   const { state, session } = useLiveSession(rtc);
+  // Their video on screen: kept out of screenshots and screen recordings where the app can (D179).
+  useScreenGuard(state.phase === "connecting" || state.phase === "live", (rtc ?? platformRtc).protectScreen);
   const decide = useDecide();
   const [shown, setShown] = useState(false);
   const call = state.call;

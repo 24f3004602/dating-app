@@ -8,6 +8,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { liveCheck } from "@/calls/check";
 import { onCallUpdated } from "@/calls/events";
 import { makeLink } from "@/calls/peer";
+import { nativeProtectScreen } from "@/calls/screenGuard";
 import { callAudio, openCamera, peerConnection } from "@/calls/rtc";
 import { type LiveRtc, LiveSession, type LiveState } from "@/calls/session";
 
@@ -16,6 +17,7 @@ export const platformRtc: LiveRtc = {
   link: (ice, camera) => makeLink(peerConnection(), ice, camera),
   callAudio,
   check: liveCheck(), // the web app's (check.web.ts) or the Android module's (check.ts, D171); none in Expo Go
+  protectScreen: nativeProtectScreen(), // the Android module's (D179); none on the web or in Expo Go
 };
 
 export function useLiveSession(rtc: LiveRtc = platformRtc): { state: LiveState; session: LiveSession } {

@@ -23,6 +23,7 @@
 import { ApiError, type Schemas } from "@/api/client";
 import { type CheckModel, CheckRunner, type Fired, type Still } from "@/calls/checkRunner";
 import type { IceConfig, Link, StreamLike } from "@/calls/peer";
+import type { ProtectScreen } from "@/calls/screenGuard";
 
 export type CallOut = Schemas["CallOut"];
 export type QueueOut = Schemas["QueueOut"];
@@ -51,6 +52,8 @@ export type LiveRtc = {
   callAudio?: CallAudio;
   /** Live's nudity check on this device, where it can run (the web app; the Android app from 0.1.21, D171). */
   check?: CheckModel;
+  /** Keeps the call out of screenshots and screen recordings where the app can (Android, D179). */
+  protectScreen?: ProtectScreen;
 };
 
 export type Phase = "idle" | "camera" | "searching" | "connecting" | "live" | "ended";
