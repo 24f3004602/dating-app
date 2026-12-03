@@ -325,6 +325,15 @@ def degrade(rgb: np.ndarray, kind: str, rng: np.random.Generator) -> np.ndarray:
 VARIANTS = ["original", "colourless", "dim_noisy", "lowres_jpeg", "warm"]
 
 
+def centre(frame: np.ndarray) -> np.ndarray:
+    """The frame's centre square, as the app's second look at each frame takes it (D184): the shape
+    Marqo's model was trained on, where the whole frame is squashed."""
+    h, w = frame.shape[:2]
+    side = min(h, w)
+    top, left = (h - side) // 2, (w - side) // 2
+    return frame[top : top + side, left : left + side]
+
+
 def nsfwjs_input(frame: np.ndarray) -> np.ndarray:
     t = tf.convert_to_tensor(frame[None].astype(np.float32) / 255)
     return tf.compat.v1.image.resize_bilinear(t, [224, 224], align_corners=True).numpy()[0]
@@ -468,15 +477,18 @@ def main() -> int:
                 for variant in VARIANTS:
                     frames.append(app_frame(degrade(rgb, variant, rng)))
                     keys.append((image_id, variant))
-            n_in = np.stack([nsfwjs_input(f) for f in frames])
-            m_in = np.stack([marqo_input(f) for f in frames])
-            n_out = nsfwjs.predict(n_in, verbose=0)
-            m_out = model.predict(m_in, verbose=0)
-            for (image, variant), f, n, m in zip(keys, frames, n_out, m_out, strict=True):
+            centres = [centre(f) for f in frames]
+            n_out = nsfwjs.predict(np.stack([nsfwjs_input(f) for f in frames]), verbose=0)
+            m_out = model.predict(np.stack([marqo_input(f) for f in frames]), verbose=0)
+            nc_out = nsfwjs.predict(np.stack([nsfwjs_input(f) for f in centres]), verbose=0)
+            mc_out = model.predict(np.stack([marqo_input(f) for f in centres]), verbose=0)
+            for (image, variant), f, n, m, nc, mc in zip(keys, frames, n_out, m_out, nc_out, mc_out, strict=True):
                 rows.append({
                     "image": image, "variant": variant,
                     "nsfwjs": round(float(min(1.0, n[1] + n[3])), 4), "sexy": round(float(n[4]), 4),
                     "marqo": round(float(m[NSFW]), 4), "skin": round(skin_share(f), 4),
+                    "nsfwjsCentre": round(float(min(1.0, nc[1] + nc[3])), 4),
+                    "marqoCentre": round(float(mc[NSFW]), 4),
                 })  # fmt: skip
             if start % 320 == 0:
                 print(f"{start + len(group)} / {len(images)} images, {time.time() - started:.0f} s", flush=True)
