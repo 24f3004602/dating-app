@@ -318,7 +318,7 @@ Plus members never see ads and their app never starts the SDK. To turn ads off, 
 
 ### Live's nudity check: switching it on (stage 29c-29d, D167, D168, D170, D171)
 
-**The second opinion first (D172, D174):** D172's device pass found nsfwjs alone would warn a dressed person on a laptop webcam; with D174's second model the same test passed. Switch it on only with the APK that has the second model (0.1.23 or later), and try that APK on a phone against the live beta right after.
+**On since 2026-12-03 (D175):** `LIVE_CHECK=true` and `'wasm-unsafe-eval'` in `APP_CSP` on the beta; to switch it off, set `LIVE_CHECK=false` and recreate `api` and `worker` (`docker compose up -d --no-deps api worker`). **The second opinion first (D172, D174):** D172's device pass found nsfwjs alone would warn a dressed person on a laptop webcam; with D174's second model the same test passed. Switch it on only with the APK that has the second model (0.1.23 or later), and try that APK on a phone against the live beta right after.
 
 Built but off: with `LIVE_CHECK` unset the API checks no call, refuses every flag and asks for the Live rules without the check's rule. Switch it on only with the documents that describe it (29e-3), at the same release:
 
