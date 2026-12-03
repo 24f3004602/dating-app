@@ -61,6 +61,7 @@ async def make_member(
     identities: tuple[str, ...] = (),
     role: str = "member",
     session_client: str = "mobile",
+    review_account: bool = False,
 ) -> Member:
     """`session_client="web_admin"` gives the token a staff session, as if after
     two-factor sign-in (which test_staff covers end to end)."""
@@ -75,6 +76,7 @@ async def make_member(
             email_verified_at=now,
             last_active_at=now - last_active if last_active is not None else None,
             deletion_requested_at=now if deletion_requested else None,
+            review_account=review_account,
             created_at=now,
             updated_at=now,
         )

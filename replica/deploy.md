@@ -517,6 +517,8 @@ There is no size threshold: every breach counts. A lawyer reviews the notices. M
 - Restore the latest backup into a scratch environment every quarter, and run the migration check and a smoke test against it.
 - Deleted members' data leaves the backups as they age out (30 days, privacy inventory).
 
+**An account for app store reviewers** (stage 27d, D178): `docker compose exec api datingapp-api review-account <address>` makes an account nobody can see (no introductions, likes or Live pairing reach a member) and prints its password once, for Play Console's App access form; nothing else keeps it. Delete it after the review with `delete-account`, below.
+
 **A deletion request by email** (D150; the website's `/delete-account` page offers it to members who can't sign in: suspended, banned, or without a working password or Google account). Answer within 7 days, as the privacy notice promises.
 1. **Check it's theirs.** A From line can be forged, so reply to the account's own address (never to a different Reply-To), saying you'll delete the account if they confirm, and that until then nothing happens. Act only on a reply that arrives from that address. A request from any other address can't be checked: say so, and point to "Forgot your password?" (which needs the same mailbox).
 2. **Look first** (changes nothing): `docker compose exec api datingapp-api delete-account <email>` from `infra/beta`, as for invites and staff enrolment. It says what it found: no account; a staff account (an admin closes those; this command refuses); a sign-up that never confirmed its email (deleted automatically 7 days after it started, so nothing to do; tell them the date); already waiting (tell them the date); or what it would do, and whether an open report can hold it.

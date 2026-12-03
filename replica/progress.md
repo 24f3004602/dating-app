@@ -139,7 +139,7 @@ Started 2026-11-24 at the owner's "continue for next task".
 
 ## Next
 
-1. **27d, the reviewers' account:** an account Google's reviewers can sign in with, never shown to members as a person (`play-console.md`, section 5).
+1. **27d, the reviewers' account: built and tested (D178); not released** (migration 0025 goes with the next API release, before the Play upload). `users.review_account`: never shown to anyone, its likes never announced, never paired in Live; `datingapp-api review-account <email>` prints its password once.
 2. **27e, the Play build without the UPI pass:** a store build profile with `WEB_CHECKOUT` off, and Live's "See Plus" buttons changed for store builds.
 3. **27f, the documents' next version:** the Drive backup copy (D149), the deletion page and the Play build's differences, released with the Play build (a new documents version needs a new app build, D139).
 4. **The signed app bundle**, once the owner chooses where the upload key lives.

@@ -80,9 +80,13 @@ Independent security review: no. Families policy: not applicable (adults only).
   password manager; or (b) on this laptop, signing by hand (needs Java, and memory is tight).
   Recommended: (a). A lost or leaked upload key can be replaced through Play support; the app
   signing key stays with Google.
-- **A reviewers' account:** an account Google's reviewers can use, kept out of every member's
-  introductions (discovery paused from the start) so no member sees it as a person. Next, after
-  item 1.
+- **A reviewers' account: built (stage 27d, D178), released with the next API release.** Make it when
+  submitting: on the beta, `docker compose exec api datingapp-api review-account <an address you
+  choose>`; it prints a password once. Play Console > App content > App access: "All or some
+  functionality is restricted", with that address and password, and this note: "This account is
+  hidden from members: nobody sees it, its likes reach nobody, and Live never pairs it, so Live waits
+  at 'Looking for someone'. Everything else works as for a member." Delete it after the review
+  (`datingapp-api delete-account <address> --yes`), and make a new one for the next review.
 - **Play Console** (deploy.md, step list given 2026-11-24): the account, the $25 fee, identity
   checks; then 12 or more testers for 14 days of closed testing.
 - **Google sign-in on Android** needs its own OAuth client with the SHA-1 of Play's app signing

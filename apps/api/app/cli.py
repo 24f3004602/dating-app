@@ -215,6 +215,49 @@ def _waitlist_command(_: argparse.Namespace) -> int:
     return 0
 
 
+def _review_account_command(args: argparse.Namespace) -> int:
+    """An app store's review account (stage 27d, D178): never shown to anyone, its likes never
+    announced, never paired in Live. Prints its password once, for Play Console's "App access"
+    form; nothing else keeps it. Delete it after the review with `delete-account`."""
+    from app.clock import system_clock  # noqa: PLC0415 - command-only imports
+    from app.modules.accounts.review import ReviewAccountExistsError, create_review_account  # noqa: PLC0415
+    from app.modules.auth.passwords import Passwords  # noqa: PLC0415
+    from app.modules.auth.schemas import normalize_email  # noqa: PLC0415
+
+    try:
+        email = normalize_email(args.email)
+    except ValueError as exc:
+        print(f"review-account: {exc}", file=sys.stderr)
+        return 2
+    settings = get_settings()
+
+    async def go() -> str:
+        engine = create_engine(settings)
+        storage = create_storage(settings, derive_key(settings.app_secret_key.get_secret_value(), "media-url"))
+        try:
+            async with create_session_factory(engine)() as session:
+                made = await create_review_account(
+                    session,
+                    settings,
+                    storage,
+                    Passwords(settings.password_hash_profile),
+                    email=email,
+                    now=system_clock(),
+                )
+            return made.password
+        finally:
+            await engine.dispose()
+
+    try:
+        password = run_async(go)
+    except ReviewAccountExistsError:
+        print(f"review-account: an account already uses {email}; choose another address", file=sys.stderr)
+        return 1
+    print(f"review-account: made {email}, hidden from every member (D178)")
+    print(f"password (shown once; put it in Play Console's App access form): {password}")
+    return 0
+
+
 def _delete_account_command(args: argparse.Namespace) -> int:
     """A deletion request that came by email (D150), from a member who can't sign in.
     Only after confirming it came from the account's own address (deploy.md, "A
@@ -404,6 +447,11 @@ def main(argv: list[str] | None = None) -> int:
     erase.add_argument("email")
     erase.add_argument("--yes", action="store_true", help="do it (without this, only say what would happen)")
     erase.set_defaults(func=_delete_account_command)
+    review = sub.add_parser(
+        "review-account", help="an account for app store reviewers, hidden from every member; prints its password once"
+    )
+    review.add_argument("email")
+    review.set_defaults(func=_review_account_command)
     args = parser.parse_args(argv)
     result: int = args.func(args)
     return result

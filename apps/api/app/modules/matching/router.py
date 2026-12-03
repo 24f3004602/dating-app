@@ -42,8 +42,9 @@ async def decide(
     if out.match is not None:
         hub: RealtimeHub = request.app.state.realtime
         await hub.publish([auth.user.id, body.target_id], {"type": "match.created", "match_id": str(out.match.id)})
-    if out.match is not None or body.kind == "like":
-        # The other person hears about it (a pass is never announced).
+    if (out.match is not None or body.kind == "like") and not auth.user.review_account:
+        # The other person hears about it (a pass is never announced). A review account's like
+        # never is: nobody can see that account, so it would be news from no one (D178).
         await notify.request_push(
             db, ctx.jobs, request.app.state.redis, ctx.settings.rate_limit_prefix,
             user_id=body.target_id, kind=notify.Kind.match if out.match is not None else notify.Kind.like,

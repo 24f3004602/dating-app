@@ -418,6 +418,8 @@ async def _partner(
     session: AsyncSession, settings: Settings, user: User, profile: Profile, now: datetime, *, lgbtq_only: bool
 ) -> tuple[CallQueueEntry, Allowance] | None:
     """The longest-waiting member who suits this one both ways and can still call."""
+    if user.review_account:
+        return None  # an app store's reviewer meets nobody (D178); nobody meets them (base_available_to)
     today = local_today(settings, now)
     prefs = await session.get(Preferences, user.id)
     age_min, age_max = (prefs.age_min, prefs.age_max) if prefs else DEFAULT_AGE

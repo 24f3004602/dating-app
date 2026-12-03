@@ -92,9 +92,10 @@ def held_by_live_check(user_id: Any) -> ColumnElement[bool]:
 def base_available_to(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
     """Rules for showing a member (the User row) to `viewer_id` anywhere:
     not the viewer, active, not leaving, 2+ approved photos, no block either way,
-    not held by Live's nudity check."""
+    not held by Live's nudity check, not an app store's review account (D178)."""
     return [
         User.id != viewer_id,
+        User.review_account.is_(False),
         User.status == UserStatus.active,
         User.deletion_requested_at.is_(None),
         _approved_photos(User.id) >= MIN_APPROVED_FOR_DISCOVERY,

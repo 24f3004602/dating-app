@@ -109,6 +109,7 @@ INELIGIBLE: list[tuple[str, dict[str, Any]]] = [
     ("suspended", {"status": "suspended"}),
     ("leaving (deletion requested)", {"deletion_requested": True}),
     ("no profile", {"profile": False}),
+    ("an app store's review account (D178)", {"review_account": True}),
 ]
 
 

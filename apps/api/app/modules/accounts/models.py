@@ -4,7 +4,18 @@ import enum
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Enum, ForeignKey, Index, SmallInteger, String, UniqueConstraint, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, CreatedAtMixin
@@ -72,6 +83,9 @@ class User(CreatedAtMixin, Base):
     # At the lockout threshold password sign-in stops until a reset (NIST
     # SP 800-63B-4: at most 100 consecutive failures).
     failed_login_count: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    # An app store's reviewers sign in with it (stage 27d, D178): never shown to anyone, its likes
+    # never announced, never paired in Live. Only `datingapp-api review-account` sets it.
+    review_account: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
