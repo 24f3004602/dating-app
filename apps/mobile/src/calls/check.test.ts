@@ -2,9 +2,10 @@
  * CHECK-NATIVE-1..3 (stage 29d, D171): the Android check's JavaScript side. The native module looks
  * at react-native-webrtc's remote track by its peer connection and ID; a still comes back as a file
  * address; a build without the module has no check; the call's end lets go of the track. The
- * look asks for the skin rule too, and a module that doesn't report skin never crosses it (D172).
+ * look asks for the skin rule and the second opinion's line too; a module that doesn't report skin
+ * (D172) or the second opinion (D174) never crosses them.
  */
-import { MIN_SKIN, THRESHOLD } from "@/calls/checkRunner";
+import { CONFIRM_THRESHOLD, MIN_SKIN, THRESHOLD } from "@/calls/checkRunner";
 import { liveCheck, type NativeCheck, nativeCheck } from "@/calls/check";
 import type { StreamLike } from "@/calls/peer";
 
@@ -18,16 +19,16 @@ const remote = (tracks: { id: string; _peerConnectionId?: number }[]): StreamLik
   ({ getTracks: () => [], getVideoTracks: () => tracks }) as unknown as StreamLike;
 
 test("CHECK-NATIVE-1: a look names the remote track; a still comes back as a file", async () => {
-  const module = native({ score: 0.91, skin: 0.4, still: "file:///data/cache/live-check/still-1.jpg" });
+  const module = native({ score: 0.91, skin: 0.4, confirm: 0.92, still: "file:///data/cache/live-check/still-1.jpg" });
   const check = nativeCheck(module);
   const sample = await check.look(remote([{ id: "track-7", _peerConnectionId: 3 }]));
-  expect(module.look).toHaveBeenCalledWith(3, "track-7", THRESHOLD, MIN_SKIN);
-  expect(sample).toEqual({ score: 0.91, skin: 0.4, still: { uri: "file:///data/cache/live-check/still-1.jpg" } });
+  expect(module.look).toHaveBeenCalledWith(3, "track-7", THRESHOLD, MIN_SKIN, CONFIRM_THRESHOLD);
+  expect(sample).toEqual({ score: 0.91, skin: 0.4, confirm: 0.92, still: { uri: "file:///data/cache/live-check/still-1.jpg" } });
 
-  const plain = nativeCheck(native({ score: 0.02, skin: 0.03, still: null }));
-  expect(await plain.look(remote([{ id: "t", _peerConnectionId: 1 }]))).toEqual({ score: 0.02, skin: 0.03, still: null });
-  const silent = nativeCheck(native({ score: 0.97, still: null })); // an older module: no skin, never crosses
-  expect(await silent.look(remote([{ id: "t", _peerConnectionId: 1 }]))).toEqual({ score: 0.97, skin: 0, still: null });
+  const plain = nativeCheck(native({ score: 0.02, skin: 0.03, confirm: null, still: null }));
+  expect(await plain.look(remote([{ id: "t", _peerConnectionId: 1 }]))).toEqual({ score: 0.02, skin: 0.03, confirm: null, still: null });
+  const silent = nativeCheck(native({ score: 0.97, still: null })); // an older module: no skin, no second opinion
+  expect(await silent.look(remote([{ id: "t", _peerConnectionId: 1 }]))).toEqual({ score: 0.97, skin: 0, confirm: null, still: null });
   const nothing = nativeCheck(native(null)); // no picture yet
   expect(await nothing.look(remote([{ id: "t", _peerConnectionId: 1 }]))).toBeNull();
 });

@@ -316,7 +316,7 @@ test("LIVE-CHECK-APP-7: when the check fires their video is covered with its own
   let nude = false;
   const check: CheckModel = {
     ready: jest.fn(async () => undefined),
-    look: jest.fn(async () => (nude ? { score: 0.95, skin: 0.4, still: new Blob(["still"], { type: "image/jpeg" }) } : { score: 0.01, skin: 0.4, still: null })),
+    look: jest.fn(async () => (nude ? { score: 0.95, skin: 0.4, confirm: 0.93, still: new Blob(["still"], { type: "image/jpeg" }) } : { score: 0.01, skin: 0.4, confirm: null, still: null })),
   };
   const liveCall = { ...CALL, state: "live", connected_at: CALL.server_now, ends_at: new Date(Date.now() + 60_000).toISOString() };
   const { api, calls } = oneCall({}, {

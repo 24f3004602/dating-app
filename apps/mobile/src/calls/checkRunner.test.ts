@@ -3,14 +3,17 @@
  * the line, one look a second and never two at once, quiet for 16 s after, the best stills (at
  * most 3) with it, nothing without a still, and nothing once stopped.
  * CHECK-RUN-6 and CHECK-SKIN-1 (D172): a look counts only with enough skin in the frame.
+ * CHECK-RUN-7 (D174): and only when the second opinion agrees.
  */
 import {
   CheckRunner,
+  CONFIRM_THRESHOLD,
   COOLDOWN_MS,
   crosses,
   type Fired,
   isSkin,
   MIN_SKIN,
+  needsConfirm,
   type Sample,
   SAMPLE_MS,
   skinShare,
@@ -30,14 +33,14 @@ function runner(samples: (Sample | null | Error)[]) {
   const look = jest.fn(async () => {
     const next = samples.shift();
     if (next instanceof Error) throw next;
-    return next ?? { score: 0.01, skin: 0.3, still: null };
+    return next ?? { score: 0.01, skin: 0.3, confirm: null, still: null };
   });
   const run = new CheckRunner({ ready: async () => undefined, look }, (f) => fired.push(f), () => Date.now());
   return { run, look, fired };
 }
 
-const over = (score: number, name = `s${score}`): Sample => ({ score, skin: 0.35, still: still(name) });
-const under = (score = 0.1): Sample => ({ score, skin: 0.35, still: null });
+const over = (score: number, name = `s${score}`): Sample => ({ score, skin: 0.35, confirm: 0.93, still: still(name) });
+const under = (score = 0.1): Sample => ({ score, skin: 0.35, confirm: null, still: null });
 
 beforeEach(() => jest.useFakeTimers({ now: Date.parse("2026-11-30T09:00:00Z") }));
 afterEach(() => jest.useRealTimers());
@@ -74,8 +77,8 @@ test("CHECK-RUN-2: quiet for 16 s after firing, then it can fire again", async (
 
 test("CHECK-RUN-3: no still, no picture or a failed look: no firing, and the looks go on", async () => {
   const { run, look, fired } = runner([
-    { score: 0.95, skin: 0.35, still: null },
-    { score: 0.95, skin: 0.35, still: null },
+    { score: 0.95, skin: 0.35, confirm: 0.93, still: null },
+    { score: 0.95, skin: 0.35, confirm: 0.93, still: null },
     null,
     new Error("lost context"),
     over(0.9),
@@ -126,8 +129,8 @@ test("CHECK-RUN-4: one look at a time; stopping ends it; a new stream starts afr
 
 test("CHECK-RUN-6: a high score without enough skin in the frame never counts (D172)", async () => {
   // The owner's empty, dim room: the model said 0.91-0.99 with 3% of the frame skin-coloured.
-  const room = (score: number): Sample => ({ score, skin: 0.028, still: still(`room${score}`) });
-  const edge: Sample = { score: 0.9, skin: MIN_SKIN, still: still("edge") };
+  const room = (score: number): Sample => ({ score, skin: 0.028, confirm: 0.93, still: still(`room${score}`) });
+  const edge: Sample = { score: 0.9, skin: MIN_SKIN, confirm: 0.93, still: still("edge") };
   const { run, fired } = runner([room(0.99), room(0.95), room(0.93), edge, over(0.92)]);
   run.start(stream);
   await jest.advanceTimersByTimeAsync(0);
@@ -144,9 +147,9 @@ test("CHECK-SKIN-1: the YCbCr skin rule: skin tones light to dark yes; greys, ro
   for (const [r, g, b] of skinTones) expect(isSkin(r, g, b)).toBe(true);
   const others: [number, number, number][] = [[86, 88, 87], [104, 103, 102], [110, 104, 95], [128, 128, 128], [255, 255, 255], [0, 0, 0], [40, 90, 200], [60, 160, 70], [230, 230, 60]];
   for (const [r, g, b] of others) expect(isSkin(r, g, b)).toBe(false);
-  expect(crosses(THRESHOLD, MIN_SKIN)).toBe(true);
-  expect(crosses(THRESHOLD - 0.001, 1)).toBe(false);
-  expect(crosses(1, MIN_SKIN - 0.001)).toBe(false);
+  expect(crosses(THRESHOLD, MIN_SKIN, CONFIRM_THRESHOLD)).toBe(true);
+  expect(crosses(THRESHOLD - 0.001, 1, 1)).toBe(false);
+  expect(crosses(1, MIN_SKIN - 0.001, 1)).toBe(false);
 }); // prettier-ignore
 
 test("CHECK-SKIN-1: the share of an RGBA frame's pixels that are skin-coloured", () => {
@@ -155,4 +158,26 @@ test("CHECK-SKIN-1: the share of an RGBA frame's pixels that are skin-coloured",
   expect(skinShare(new Uint8ClampedArray(px([128, 128, 128], 10)))).toBe(0);
   expect(skinShare(new Uint8ClampedArray(px([90, 60, 45], 4)))).toBe(1);
   expect(skinShare(new Uint8ClampedArray([]))).toBe(0);
+});
+
+test("CHECK-RUN-7: a look counts only when the second opinion agrees (D174)", async () => {
+  // The owner dressed at the laptop webcam: nsfwjs 0.88-0.89 with 29% skin, which the second opinion must clear.
+  const dressed = (score: number, confirm: number | null): Sample => ({ score, skin: 0.29, confirm, still: null });
+  const edge: Sample = { score: 0.9, skin: 0.3, confirm: CONFIRM_THRESHOLD, still: still("edge") };
+  const { run, fired } = runner([dressed(0.88, 0.04), dressed(0.89, 0.79), dressed(0.9, null), edge, over(0.92)]);
+  run.start(stream);
+  await jest.advanceTimersByTimeAsync(0);
+  await jest.advanceTimersByTimeAsync(2 * SAMPLE_MS);
+  expect(fired).toEqual([]); // past nsfwjs and the skin rule, but the second opinion said no (or nothing)
+  await jest.advanceTimersByTimeAsync(2 * SAMPLE_MS);
+  expect(fired).toHaveLength(1); // exactly CONFIRM_THRESHOLD counts; with the next one, 2 of 3
+  expect(fired[0]?.stills).toHaveLength(2);
+});
+
+test("CHECK-RUN-7: the second opinion is asked only past nsfwjs's line with enough skin", () => {
+  expect(needsConfirm(THRESHOLD, MIN_SKIN)).toBe(true);
+  expect(needsConfirm(THRESHOLD - 0.001, 1)).toBe(false);
+  expect(needsConfirm(1, MIN_SKIN - 0.001)).toBe(false);
+  expect(crosses(1, 1, null)).toBe(false);
+  expect(crosses(1, 1, CONFIRM_THRESHOLD - 0.001)).toBe(false);
 });

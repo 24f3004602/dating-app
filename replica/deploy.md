@@ -318,7 +318,7 @@ Plus members never see ads and their app never starts the SDK. To turn ads off, 
 
 ### Live's nudity check: switching it on (stage 29c-29d, D167, D168, D170, D171)
 
-**Don't switch it on yet (D172):** the device pass found the model would warn a dressed person on a laptop webcam's nearly colourless picture. Switch it on only after a check passes that test (and the APK with the skin rule, 0.1.22 or later). 
+**The second opinion first (D172, D174):** D172's device pass found nsfwjs alone would warn a dressed person on a laptop webcam; with D174's second model the same test passed. Switch it on only with the APK that has the second model (0.1.23 or later), and try that APK on a phone against the live beta right after.
 
 Built but off: with `LIVE_CHECK` unset the API checks no call, refuses every flag and asks for the Live rules without the check's rule. Switch it on only with the documents that describe it (29e-3), at the same release:
 

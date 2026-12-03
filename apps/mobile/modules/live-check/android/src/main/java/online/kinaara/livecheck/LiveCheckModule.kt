@@ -32,14 +32,21 @@ import kotlin.math.roundToInt
  * frame at 224 x 224, upright, as the web app does (pixels / 255; five classes: drawing, hentai,
  * neutral, porn, sexy) and returns porn and hentai together, with the share of the frame that's
  * skin-coloured (D172: the YCbCr rule, as src/calls/checkRunner.ts has it). A look past the
- * threshold with enough skin also keeps the frame, at most 640 pixels on its long side, as a JPEG
- * in the app's cache for the server's stills; stills older than two minutes are deleted with each
- * new one, at stop() and at ready().
+ * threshold with enough skin goes to the second opinion (D174): Marqo's nsfw-image-detection-384
+ * (Apache-2.0, a ViT-tiny, converted by the check-confirm workflow), on the frame upright and
+ * scaled to 384 x 384 (bilinear, -1 to 1), loaded the first time it's needed. Only a look the
+ * second also calls NSFW keeps the frame, at most 640 pixels on its long side, as a JPEG in the
+ * app's cache for the server's stills; stills older than two minutes are deleted with each new
+ * one, at stop() and at ready().
  */
 class LiveCheckModule : Module() {
   private var interpreter: Interpreter? = null
   private val input: ByteBuffer = ByteBuffer.allocateDirect(4 * SIZE * SIZE * 3).order(ByteOrder.nativeOrder())
   private val output = Array(1) { FloatArray(CLASSES) }
+  private var confirmInterpreter: Interpreter? = null
+  private val confirmInput: ByteBuffer =
+    ByteBuffer.allocateDirect(4 * CONFIRM_SIZE * CONFIRM_SIZE * 3).order(ByteOrder.nativeOrder())
+  private val confirmOutput = Array(1) { FloatArray(2) }
   private var sink: FrameSink? = null
   private var track: VideoTrack? = null
   private var trackKey: String? = null
@@ -52,8 +59,8 @@ class LiveCheckModule : Module() {
     // async functions share that queue's single thread.
     AsyncFunction("ready") Coroutine { -> withContext(Dispatchers.IO) { ready() } }
 
-    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, threshold: Double, minSkin: Double ->
-      withContext(Dispatchers.IO) { look(pcId, trackId, threshold, minSkin) }
+    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, threshold: Double, minSkin: Double, confirmThreshold: Double ->
+      withContext(Dispatchers.IO) { look(pcId, trackId, threshold, minSkin, confirmThreshold) }
     }
 
     AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
@@ -63,6 +70,8 @@ class LiveCheckModule : Module() {
       synchronized(this@LiveCheckModule) {
         interpreter?.close()
         interpreter = null
+        confirmInterpreter?.close()
+        confirmInterpreter = null
       }
     }
   }
@@ -70,12 +79,7 @@ class LiveCheckModule : Module() {
   @Synchronized
   private fun ready() {
     if (interpreter != null) return
-    val context = appContext.reactContext ?: throw IllegalStateException("The app isn't ready")
-    val bytes = context.assets.open(MODEL).use { it.readBytes() }
-    val model = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-    model.put(bytes)
-    model.rewind()
-    val loaded = Interpreter(model, Interpreter.Options().setNumThreads(2))
+    val loaded = Interpreter(asset(MODEL), Interpreter.Options().setNumThreads(2))
     input.rewind()
     repeat(SIZE * SIZE * 3) { input.putFloat(0f) }
     input.rewind()
@@ -84,8 +88,52 @@ class LiveCheckModule : Module() {
     deleteStills(0) // anything an earlier run of the app left
   }
 
+  private fun asset(name: String): ByteBuffer {
+    val context = appContext.reactContext ?: throw IllegalStateException("The app isn't ready")
+    val bytes = context.assets.open(name).use { it.readBytes() }
+    val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+    buffer.put(bytes)
+    buffer.rewind()
+    return buffer
+  }
+
+  /** The second opinion's interpreter, the first time a look needs it (warmed up). */
+  private fun confirmReady(): Interpreter {
+    confirmInterpreter?.let { return it }
+    val loaded = Interpreter(asset(CONFIRM_MODEL), Interpreter.Options().setNumThreads(2))
+    confirmInput.rewind()
+    repeat(CONFIRM_SIZE * CONFIRM_SIZE * 3) { confirmInput.putFloat(0f) }
+    confirmInput.rewind()
+    loaded.run(confirmInput, confirmOutput)
+    confirmInterpreter = loaded
+    return loaded
+  }
+
+  /** The second opinion's NSFW probability for an upright frame (scaled to 384 x 384, -1 to 1). */
+  private fun confirmOf(model: Interpreter, upright: Bitmap): Double {
+    val scaled = Bitmap.createScaledBitmap(upright, CONFIRM_SIZE, CONFIRM_SIZE, true)
+    val pixels = IntArray(CONFIRM_SIZE * CONFIRM_SIZE)
+    scaled.getPixels(pixels, 0, CONFIRM_SIZE, 0, 0, CONFIRM_SIZE, CONFIRM_SIZE)
+    if (scaled !== upright) scaled.recycle()
+    confirmInput.rewind()
+    for (p in pixels) {
+      confirmInput.putFloat(((p shr 16) and 0xff) / 127.5f - 1f)
+      confirmInput.putFloat(((p shr 8) and 0xff) / 127.5f - 1f)
+      confirmInput.putFloat((p and 0xff) / 127.5f - 1f)
+    }
+    confirmInput.rewind()
+    model.run(confirmInput, confirmOutput)
+    return confirmOutput[0][CONFIRM_NSFW].toDouble()
+  }
+
   @Synchronized
-  private fun look(pcId: Int, trackId: String, threshold: Double, minSkin: Double): Map<String, Any?>? {
+  private fun look(
+    pcId: Int,
+    trackId: String,
+    threshold: Double,
+    minSkin: Double,
+    confirmThreshold: Double,
+  ): Map<String, Any?>? {
     ready()
     val model = interpreter ?: return null
     val frames = attach(pcId, trackId) ?: return null
@@ -95,8 +143,20 @@ class LiveCheckModule : Module() {
       model.run(input, output)
       val probabilities = output[0]
       val score = min(1f, probabilities[PORN] + probabilities[HENTAI]).toDouble()
-      val still = if (score >= threshold && skin >= minSkin) writeStill(grab.big!!, grab.rotation) else null
-      return mapOf("score" to score, "skin" to skin, "still" to still)
+      var confirm: Double? = null
+      var still: String? = null
+      if (score >= threshold && skin >= minSkin) {
+        val second = confirmReady()
+        val bitmap = upright(grab.big!!, grab.rotation)
+        try {
+          val p = confirmOf(second, bitmap)
+          confirm = p
+          if (p >= confirmThreshold) still = writeStill(bitmap)
+        } finally {
+          bitmap.recycle()
+        }
+      }
+      return mapOf("score" to score, "skin" to skin, "confirm" to confirm, "still" to still)
     } finally {
       grab.release()
     }
@@ -177,8 +237,8 @@ class LiveCheckModule : Module() {
     return skin.toDouble() / (SIZE * SIZE)
   }
 
-  /** The frame upright as a JPEG in the app's cache; its file:// address for the upload. */
-  private fun writeStill(frame: VideoFrame.I420Buffer, rotation: Int): String {
+  /** The frame upright, as a bitmap (the caller recycles it). */
+  private fun upright(frame: VideoFrame.I420Buffer, rotation: Int): Bitmap {
     val w = frame.width
     val h = frame.height
     val pixels = IntArray(w * h)
@@ -193,12 +253,16 @@ class LiveCheckModule : Module() {
       bitmap.recycle()
       bitmap = upright
     }
+    return bitmap
+  }
+
+  /** An upright frame as a JPEG in the app's cache; its file:// address for the upload. */
+  private fun writeStill(bitmap: Bitmap): String {
     deleteStills(STILL_LIFE_MS)
     val dir = stillsDir().apply { mkdirs() }
     stills += 1
     val file = File(dir, "still-${System.currentTimeMillis()}-$stills.jpg")
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, STILL_QUALITY, it) }
-    bitmap.recycle()
     return "file://${file.absolutePath}"
   }
 
@@ -213,6 +277,9 @@ class LiveCheckModule : Module() {
 
   private companion object {
     const val MODEL = "nsfw_mobilenet_v2.tflite"
+    const val CONFIRM_MODEL = "nsfw_vit_tiny_384.tflite"
+    const val CONFIRM_SIZE = 384
+    const val CONFIRM_NSFW = 0 // the second opinion's classes: NSFW, SFW
     const val SIZE = 224
     const val CLASSES = 5
     const val HENTAI = 1

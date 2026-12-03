@@ -13,6 +13,12 @@
  * on camera shows skin; a room, a wall or a covered lens doesn't. The colour test is the YCbCr
  * skin rule (Chai and Ngan), which holds across light and dark skin; it misses skin under strong
  * coloured light or near-darkness, where the check then stays quiet rather than accuse anyone.
+ *
+ * And it needs a second opinion (D174): a look that passes nsfwjs's model and the skin rule is
+ * shown to a second, independently trained model (Marqo's nsfw-image-detection-384), and crosses
+ * the line only if that one also says NSFW with at least CONFIRM_THRESHOLD. The device pass found
+ * nsfwjs alone reading a cheap webcam's dressed person as "porn" (up to 0.89); two models trained
+ * apart rarely make the same mistake. The second runs only when the first already said yes.
  */
 import type { StreamLike } from "@/calls/peer";
 
@@ -20,10 +26,11 @@ import type { StreamLike } from "@/calls/peer";
 export type Still = Blob | { uri: string };
 
 /**
- * One look at the video: the model's score (0 to 1), the share of the frame that's skin-coloured
- * (0 to 1), and the frame as a JPEG if the look crossed the line.
+ * One look at the video: nsfwjs's score (0 to 1), the share of the frame that's skin-coloured
+ * (0 to 1), the second opinion's NSFW probability (null when it wasn't asked: the first two
+ * said no), and the frame as a JPEG if the look crossed the line.
  */
-export type Sample = { score: number; skin: number; still: Still | null };
+export type Sample = { score: number; skin: number; confirm: number | null; still: Still | null };
 
 /** The model on this device (check.web.ts; check.ts on Android, 29d). */
 export type CheckModel = {
@@ -44,10 +51,16 @@ export const NEEDED = 2;
 export const COOLDOWN_MS = 16_000;
 export const MAX_STILLS = 3;
 export const MIN_SKIN = 0.1;
+export const CONFIRM_THRESHOLD = 0.8;
 
-/** Does this look cross the line: the model's score, with enough skin in the frame (D172)? */
-export function crosses(score: number, skin: number): boolean {
+/** Should the second opinion look: nsfwjs's score past the line, with enough skin (D172)? */
+export function needsConfirm(score: number, skin: number): boolean {
   return score >= THRESHOLD && skin >= MIN_SKIN;
+}
+
+/** Does this look cross the line: both models agree, with enough skin in the frame (D174)? */
+export function crosses(score: number, skin: number, confirm: number | null): boolean {
+  return needsConfirm(score, skin) && confirm !== null && confirm >= CONFIRM_THRESHOLD;
 }
 
 /**
@@ -122,7 +135,7 @@ export class CheckRunner {
 
   private consider(sample: Sample): void {
     this.recent = [...this.recent, sample].slice(-WINDOW);
-    const over = this.recent.filter((s) => crosses(s.score, s.skin));
+    const over = this.recent.filter((s) => crosses(s.score, s.skin, s.confirm));
     if (over.length < NEEDED || this.now() < this.quietUntil) return;
     const stills = over
       .filter((s): s is Sample & { still: Still } => s.still !== null)

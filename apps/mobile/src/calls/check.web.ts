@@ -7,10 +7,20 @@
  * A look draws the other person's video (through a video element of its own, off screen) at most
  * 640 pixels wide, and classifies it as nsfwjs 4.4 does: pixels / 255, bilinear to 224 x 224 with
  * corners aligned, five classes (drawing, hentai, neutral, porn, sexy). The score is porn and
- * hentai together; the same frame's share of skin-coloured pixels goes with it (D172). Only a look
- * that crosses the line keeps its frame, as a JPEG.
+ * hentai together; the same frame's share of skin-coloured pixels goes with it (D172). When both
+ * say yes, the same frame goes to the second opinion (confirm.web.ts, D174), whose weights load the
+ * first time they're needed. Only a look that crosses the line keeps its frame, as a JPEG.
  */
-import { type CheckModel, crosses, type Sample, skinShare } from "@/calls/checkRunner";
+import { type CheckModel, crosses, needsConfirm, type Sample, skinShare } from "@/calls/checkRunner";
+import {
+  CONFIRM_SIZE,
+  type ConfirmWeights,
+  confirmProbabilities,
+  loadConfirmWeights,
+  NSFW,
+  type VitTensor,
+  type VitTf,
+} from "@/calls/confirm.web";
 import type { StreamLike } from "@/calls/peer";
 
 export const TF_SRC = "/vendor/tfjs-4.22.0/tf.es2017.min.js";
@@ -21,23 +31,15 @@ const PORN = 3;
 const MAX_WIDTH = 640;
 const STILL_QUALITY = 0.85;
 
-/** The few parts of TensorFlow.js used here. */
-type Tensor = {
-  toFloat(): Tensor;
-  div(n: number): Tensor;
-  reshape(shape: number[]): Tensor;
-  data(): Promise<Float32Array>;
-  dispose(): void;
-};
+/** The parts of TensorFlow.js used here (and by the second opinion). */
+type Tensor = VitTensor;
 type Model = { predict(input: Tensor): Tensor };
-export type Tf = {
+export type Tf = VitTf & {
   ready(): Promise<void>;
   getBackend(): string;
-  tidy<T>(fn: () => T): T;
   zeros(shape: number[]): Tensor;
   loadLayersModel(url: string): Promise<Model>;
   browser: { fromPixels(source: HTMLCanvasElement): Tensor };
-  image: { resizeBilinear(t: Tensor, size: [number, number], alignCorners: boolean): Tensor };
 };
 
 type WithTf = typeof globalThis & { tf?: Tf };
@@ -78,6 +80,7 @@ function toJpeg(canvas: HTMLCanvasElement): Promise<Blob | null> {
 
 class WebCheck implements CheckModel {
   private loading: Promise<{ tf: Tf; model: Model }> | null = null;
+  private confirming: Promise<ConfirmWeights> | null = null;
   private video: HTMLVideoElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
 
@@ -100,6 +103,23 @@ class WebCheck implements CheckModel {
       this.loading = null; // try again next time
     });
     return this.loading;
+  }
+
+  /** The second opinion's weights, the first time a look needs them (warmed up, like the first). */
+  private confirmWeights(tf: Tf): Promise<ConfirmWeights> {
+    this.confirming ??= (async () => {
+      const weights = await loadConfirmWeights(tf);
+      const blank = tf.zeros([CONFIRM_SIZE, CONFIRM_SIZE, 3]);
+      const warm = confirmProbabilities(tf, weights, blank);
+      blank.dispose();
+      await warm.data();
+      warm.dispose();
+      return weights;
+    })();
+    this.confirming.catch(() => {
+      this.confirming = null; // try again next time; meanwhile no look crosses the line
+    });
+    return this.confirming;
   }
 
   /** A video element of the check's own, playing the stream (off screen, silent). */
@@ -148,7 +168,17 @@ class WebCheck implements CheckModel {
     const probabilities = await out.data();
     out.dispose();
     const score = scoreOf(probabilities);
-    return { score, skin, still: crosses(score, skin) ? await toJpeg(canvas) : null };
+    let confirm: number | null = null;
+    if (needsConfirm(score, skin)) {
+      const weights = await this.confirmWeights(tf);
+      const pixels = tf.browser.fromPixels(canvas);
+      const second = confirmProbabilities(tf, weights, pixels);
+      pixels.dispose();
+      const values = await second.data();
+      second.dispose();
+      confirm = values[NSFW] ?? null;
+    }
+    return { score, skin, confirm, still: crosses(score, skin, confirm) ? await toJpeg(canvas) : null };
   }
 }
 

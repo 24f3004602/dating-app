@@ -169,10 +169,11 @@ export default async function Privacy() {
         </li>
         <li>
           <strong>The nudity check</strong>: in calls with strangers, never between matches, the
-          other person&apos;s app looks at your video for nudity about once a second, with an
-          open-source model (nsfwjs&apos;s) on their own device. The web app and the latest Android
-          app do this; older versions of the Android app don&apos;t. Nothing it looks at leaves
-          their device unless it fires. When it
+          other person&apos;s app looks at your video for nudity about once a second, with two
+          open-source models on their own device (nsfwjs&apos;s and Marqo&apos;s): a moment counts
+          only when both agree and enough of the picture is skin. The web app and the latest
+          Android app do this; older versions of the Android app don&apos;t. Nothing it looks at
+          leaves their device unless it fires. When it
           fires, it covers your video for them and sends us its score with up to 3 still frames from
           the call. The first time, we warn you in the call, keep a record of the warning (when,
           which call and the score) and drop the frames without storing them. If it fires again
