@@ -468,7 +468,7 @@ are defined in `recon.md` and routes in `architecture.md`. These are
 | TWO-STEP-13 | Auth | happy, guard | `datingapp-api two-step-off` | looks first; turns it off, signs out everywhere, emails | pytest; the real command on a throwaway database | pass |
 | TWO-STEP-14 | Auth | guard | a ticket from before it was turned off | sign in again | pytest | pass |
 | TWO-STEP-APP-1..7 | Auth | happy, guard | the app: setting it up (key handed to the authenticator app, a first code, the codes once), Google-only accounts, new codes and off, the code after the password or Google, a recovery code, an expired sign-in | jest | pass |
-| E2E-29 | Auth | happy | the web app against the real API | set up with a computed code; a sign-in asks for the next code; a recovery code once | Playwright | planned (CI) |
+| E2E-29 | Auth | happy | the web app against the real API | set up with a computed code; a sign-in asks for the next code; a recovery code once | Playwright | pass (CI: mobile 47079079369, 29 of 29) |
 | LIVE-GUARD-1 | Live | security | a call in the Android app (D179) | the window protected (FLAG_SECURE) while their video is on screen, released when the call ends; never in the lobby or while waiting | jest | pass |
 | LIVE-GUARD-1b | Live | security | a call still connecting | protected already: their video can arrive before the call counts as live | jest | pass |
 | LIVE-GUARD-2 | Live | guard | the switch fails | the call goes on | jest | pass |
@@ -561,7 +561,7 @@ are defined in `recon.md` and routes in `architecture.md`. These are
 | SAFE-WEB-2 | safety | happy | the Hindi guide | the same sections, points and helplines; every number in either language a listed helpline | node:test | pass |
 | SAFE-WEB-3 | safety | happy | one language per page | the Hindi guide has Latin letters only in the app's labels, the portal and payment terms; each guide links to the other | node:test | pass |
 | SAFE-WEB-4 | safety | guard | links in the words | helpline numbers become `tel:` links and the portal a link; nothing inside other numbers, never an age | node:test | pass |
-| E2E-28 | safety | happy | the guide from both home pages | English and Hindi pages with their `lang`, headings, phone links, axe and reflow at 320 px; the home pages link the deletion page | Playwright | planned (CI) |
+| E2E-28 | safety | happy | the guide from both home pages | English and Hindi pages with their `lang`, headings, phone links, axe and reflow at 320 px; the home pages link the deletion page | Playwright | pass (CI: mobile 47079079369, 29 of 29) |
 | SAFE-GUIDE-APP-4 | safety | happy | the ways in | Safety's row (lists loaded, and failed), Read the safety guide after a report, Live's lobby: each opens `/safety/guide` | jest | pass |
 | SAFE-GUIDE-PV-1 | safety | visual | the guide and Safety through react-native-web under the app's CSP, 390, 320 and 1280 px | one h1 and six h2s; 6 lists, 24 items; Call buttons 48 tall at full width, the portal link 44; no overflow; axe (serious, critical) none; no console error, CSP violation or request; Safety's row reaches the guide | preview (`e2e/.run/guide-preview`) | pass |
 | E2E-20 | safety | happy | the chat spec's Meera on Safety, after her report | Safety's row opens the guide: its h1 and five h2s, Call 112 twice, Call 1930, the portal link; axe | e2e | pass (CI on `a1a4f71`, in the chat spec: 25.0 s) |
