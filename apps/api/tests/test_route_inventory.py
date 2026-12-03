@@ -29,6 +29,7 @@ PUBLIC = {
     ("GET", "/v1/auth/google"),  # public settings: on or off, and the client ID (D134)
     ("POST", "/v1/auth/google"),  # Google's ID token or code, checked on the server
     ("POST", "/v1/auth/google/complete"),  # a signed, 15-minute ticket from the step before
+    ("POST", "/v1/auth/second-step"),  # a 5-minute ticket from the password or Google (D181)
     ("GET", "/v1/media/blob/{key:path}"),  # HMAC-signed, 5-minute URLs
     ("WS", "/v1/realtime"),  # a single-use ticket from POST /v1/realtime/ticket
     ("POST", "/v1/admin/auth/login"),

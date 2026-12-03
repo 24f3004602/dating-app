@@ -61,3 +61,54 @@ def password_locked(to: str, brand: str) -> EmailMessage:
             "To sign in again, reset your password from the sign-in screen."
         ),
     )
+
+
+# --- Two-step sign-in (D181) -----------------------------------------------------------
+
+
+def two_step_on(to: str, brand: str) -> EmailMessage:
+    return EmailMessage(
+        to=to,
+        subject=f"Two-step sign-in is on for your {brand} account",
+        text=(
+            "Two-step sign-in was just turned on: signing in now also needs a code from your authenticator app, "
+            "and your other devices were signed out.\n\n"
+            "Keep your recovery codes somewhere safe. If this wasn't you, reset your password straight away "
+            "and contact support."
+        ),
+    )
+
+
+def two_step_off(to: str, brand: str) -> EmailMessage:
+    return EmailMessage(
+        to=to,
+        subject=f"Two-step sign-in is off for your {brand} account",
+        text=(
+            "Two-step sign-in was just turned off: signing in needs only your password again.\n\n"
+            "If this wasn't you, reset your password straight away and contact support."
+        ),
+    )
+
+
+def recovery_codes_new(to: str, brand: str) -> EmailMessage:
+    return EmailMessage(
+        to=to,
+        subject=f"New recovery codes for your {brand} account",
+        text=(
+            "New recovery codes were just made for your account, and the old ones no longer work.\n\n"
+            "If this wasn't you, reset your password straight away and contact support."
+        ),
+    )
+
+
+def second_step_failing(to: str, brand: str) -> EmailMessage:
+    return EmailMessage(
+        to=to,
+        subject=f"Someone has your {brand} password",
+        text=(
+            "Someone signed in to your account with the right password, then entered wrong codes many times, "
+            "so signing in is paused for a day.\n\n"
+            "If this wasn't you, someone knows your password: reset it from the sign-in screen. "
+            "Your authenticator app kept them out."
+        ),
+    )

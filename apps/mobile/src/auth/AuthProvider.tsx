@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { type Api, createApi } from "@/api/client";
+import { type Api, createApi, type SecondStepTicket } from "@/api/client";
 import { clearToken, loadToken, saveToken } from "@/auth/storage";
 import { COOKIE_SESSIONS } from "@/auth/webSession";
 
@@ -27,6 +27,9 @@ type AuthValue = {
   setPending: (value: PendingSignUp | null) => void;
   googleSignUp: GoogleSignUp | null;
   setGoogleSignUp: (value: GoogleSignUp | null) => void;
+  /** Kept in memory only: a sign-in waiting for its code from the authenticator app (D181). */
+  secondStep: SecondStepTicket | null;
+  setSecondStep: (value: SecondStepTicket | null) => void;
   deletion: DeletionNotice | null;
   /** The server has scheduled the deletion and ended every session: forget this one. */
   accountDeleted: (purgeAfter: string) => Promise<void>;
@@ -51,6 +54,7 @@ export function AuthProvider({
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [pending, setPending] = useState<PendingSignUp | null>(null);
   const [googleSignUp, setGoogleSignUp] = useState<GoogleSignUp | null>(null);
+  const [secondStep, setSecondStep] = useState<SecondStepTicket | null>(null);
   const [deletion, setDeletion] = useState<DeletionNotice | null>(null);
 
   const forget = useCallback(async () => {
@@ -112,6 +116,7 @@ export function AuthProvider({
       sessionRef.current = true;
       setPending(null);
       setGoogleSignUp(null);
+      setSecondStep(null);
       setDeletion(null);
       setStatus("signedIn");
     },
@@ -148,10 +153,10 @@ export function AuthProvider({
 
   const value = useMemo(
     () => ({
-      status, api, signIn, signOut, signOutEverywhere, pending, setPending, googleSignUp, setGoogleSignUp, deletion,
-      accountDeleted,
+      status, api, signIn, signOut, signOutEverywhere, pending, setPending, googleSignUp, setGoogleSignUp, secondStep,
+      setSecondStep, deletion, accountDeleted,
     }),
-    [status, api, signIn, signOut, signOutEverywhere, pending, googleSignUp, deletion, accountDeleted],
+    [status, api, signIn, signOut, signOutEverywhere, pending, googleSignUp, secondStep, deletion, accountDeleted],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

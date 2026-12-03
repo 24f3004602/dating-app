@@ -18,6 +18,8 @@ export class ApiError extends Error {
   readonly purgeAfter: string | null;
   /** `consent_required`: the document versions the server asks for now (D159). */
   readonly requiredVersions: DocumentVersions | null;
+  /** `second_step_required`: the ticket a code from the authenticator app finishes (D181). */
+  readonly secondStep: SecondStepTicket | null;
 
   constructor(
     status: number,
@@ -29,6 +31,7 @@ export class ApiError extends Error {
       retryAfter?: number | null;
       purgeAfter?: string | null;
       requiredVersions?: DocumentVersions | null;
+      secondStep?: SecondStepTicket | null;
     },
   ) {
     super(detail ?? code);
@@ -40,7 +43,16 @@ export class ApiError extends Error {
     this.retryAfter = extra?.retryAfter ?? null;
     this.purgeAfter = extra?.purgeAfter ?? null;
     this.requiredVersions = extra?.requiredVersions ?? null;
+    this.secondStep = extra?.secondStep ?? null;
   }
+}
+
+/** A sign-in waiting for its code: five minutes, five tries (D181). */
+export type SecondStepTicket = { ticket: string; expiresAt: string | null };
+
+function secondStepTicket(problem: { code?: string; ticket?: unknown; expires_at?: unknown }): SecondStepTicket | null {
+  if (problem.code !== "second_step_required" || typeof problem.ticket !== "string" || problem.ticket.length < 20) return null;
+  return { ticket: problem.ticket, expiresAt: typeof problem.expires_at === "string" ? problem.expires_at : null };
 }
 
 export type DocumentVersions = { terms: string; privacy: string };
@@ -104,6 +116,8 @@ function toApiError(response: Response, body: unknown): ApiError {
     problems?: string[];
     purge_after?: string;
     required?: unknown;
+    ticket?: unknown;
+    expires_at?: unknown;
   };
   const retry = Number(response.headers.get("retry-after"));
   return new ApiError(response.status, problem.code ?? "error", problem.detail, {
@@ -112,6 +126,7 @@ function toApiError(response: Response, body: unknown): ApiError {
     retryAfter: Number.isFinite(retry) && retry > 0 ? retry : null,
     purgeAfter: typeof problem.purge_after === "string" ? problem.purge_after : null,
     requiredVersions: problem.code === "consent_required" ? documentVersions(problem.required) : null,
+    secondStep: secondStepTicket(problem),
   });
 }
 

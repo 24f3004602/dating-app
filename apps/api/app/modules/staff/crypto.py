@@ -10,6 +10,10 @@ ID as associated data (a secret copied to another user's row fails to
 decrypt). This protects a leaked database or backup; it does not protect
 against someone holding both the database and the app secret. Rotating
 APP_SECRET_KEY means staff enrol again.
+
+Members' optional two-step sign-in (D181, app/modules/twostep) uses the same
+primitives under keys of its own (`label`), so a staff secret or recovery code
+can never be read or matched as a member's, nor the other way round.
 """
 
 from __future__ import annotations
@@ -35,18 +39,22 @@ RECOVERY_CODES = 10
 _RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
-def _aead(app_secret: str) -> AESGCM:
-    return AESGCM(derive_key(app_secret, "staff-totp-secret"))
+STAFF_SECRET = "staff-totp-secret"  # noqa: S105 - a key-derivation label, not a secret
+STAFF_RECOVERY = "staff-recovery-code"
 
 
-def encrypt_secret(app_secret: str, user_id: uuid.UUID, secret: str) -> bytes:
+def _aead(app_secret: str, label: str) -> AESGCM:
+    return AESGCM(derive_key(app_secret, label))
+
+
+def encrypt_secret(app_secret: str, user_id: uuid.UUID, secret: str, *, label: str = STAFF_SECRET) -> bytes:
     nonce = os.urandom(NONCE_BYTES)
-    return nonce + _aead(app_secret).encrypt(nonce, secret.encode(), user_id.bytes)
+    return nonce + _aead(app_secret, label).encrypt(nonce, secret.encode(), user_id.bytes)
 
 
-def decrypt_secret(app_secret: str, user_id: uuid.UUID, blob: bytes) -> str:
+def decrypt_secret(app_secret: str, user_id: uuid.UUID, blob: bytes, *, label: str = STAFF_SECRET) -> str:
     """Raises cryptography's InvalidTag if the blob was altered or belongs to another user."""
-    return _aead(app_secret).decrypt(blob[:NONCE_BYTES], blob[NONCE_BYTES:], user_id.bytes).decode()
+    return _aead(app_secret, label).decrypt(blob[:NONCE_BYTES], blob[NONCE_BYTES:], user_id.bytes).decode()
 
 
 def new_totp_secret() -> str:
@@ -87,8 +95,8 @@ def normalise_recovery_code(code: str) -> str:
     return "".join(c for c in code.lower() if c.isalnum())
 
 
-def recovery_code_hash(app_secret: str, user_id: uuid.UUID, code: str) -> bytes:
-    key = derive_key(app_secret, "staff-recovery-code")
+def recovery_code_hash(app_secret: str, user_id: uuid.UUID, code: str, *, label: str = STAFF_RECOVERY) -> bytes:
+    key = derive_key(app_secret, label)
     return hmac.new(key, f"{user_id}:{normalise_recovery_code(code)}".encode(), hashlib.sha256).digest()
 
 

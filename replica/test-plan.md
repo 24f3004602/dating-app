@@ -453,6 +453,22 @@ are defined in `recon.md` and routes in `architecture.md`. These are
 | CHECK-EVAL-1 | Live | security | false alarms on everyday photos (D174) | 1,078 COCO photos of people, as they are and as a cheap webcam shows them (5,390 looks): no look crosses with both models | ci (check-confirm 46930106433) | pass: nsfwjs alone 8, Marqo alone 21, both 0 |
 | DEVICE-CHECK-2 | Live | security | the two-model check on the webcam that failed D172 | the owner dressed, numbers only: no look crosses | device test 2026-12-03 (48 looks) | pass: second opinion 0.06-0.12, one outlier 0.74 |
 | NAT-CHECK-2 | Live | happy | the Android build with both models (D174) | the module compiles with the second interpreter; both models and the licence are in the APK, byte-identical to the committed ones; `apk_check.py` passes | ci (android-apk 47006867837) | pass: 0.1.23, versionCode 23, 71.1 MB, 28 native libraries 16 KB ready |
+| TWO-STEP-1 | Auth | happy, security | setting up two-step sign-in (D181) | the password again; a pending key (encrypted) that asks nothing yet; a wrong first code refused; the right one turns it on, ten recovery codes once, other devices signed out, the member emailed | pytest | pass |
+| TWO-STEP-2 | Auth | security | signing in | a ticket, no session, until a code; each code works once (the setup's included); the ticket once | pytest | pass |
+| TWO-STEP-3 | Auth | happy | a recovery code | signs in once, typed loosely; 9 left | pytest | pass |
+| TWO-STEP-4 | Auth | security | a ticket | five wrong codes end it; a made-up one fails; never a session | pytest | pass |
+| TWO-STEP-5 | Auth | security | ten wrong codes in a day | paused (429, even the right code), the member emailed once | pytest | pass |
+| TWO-STEP-6 | Auth | security | Google sign-in | asks for the code; the Google account linked only after it | pytest | pass |
+| TWO-STEP-7 | Auth | security | keeping an account waiting to be deleted | told first, kept only after the code | pytest | pass |
+| TWO-STEP-8 | Auth | security | suspended after the password | no session | pytest | pass |
+| TWO-STEP-9 | Auth | security | new recovery codes, turning it off | the password again; old codes stop; emailed | pytest | pass |
+| TWO-STEP-10 | Auth | guard | an account without a password | pointed to Google's own | pytest | pass |
+| TWO-STEP-11 | Auth | security | the web app | the session in its HttpOnly cookie, no token | pytest | pass |
+| TWO-STEP-12 | Auth | security | member and staff keys | neither reads or matches the other's | pytest | pass |
+| TWO-STEP-13 | Auth | happy, guard | `datingapp-api two-step-off` | looks first; turns it off, signs out everywhere, emails | pytest; the real command on a throwaway database | pass |
+| TWO-STEP-14 | Auth | guard | a ticket from before it was turned off | sign in again | pytest | pass |
+| TWO-STEP-APP-1..7 | Auth | happy, guard | the app: setting it up (key handed to the authenticator app, a first code, the codes once), Google-only accounts, new codes and off, the code after the password or Google, a recovery code, an expired sign-in | jest | pass |
+| E2E-29 | Auth | happy | the web app against the real API | set up with a computed code; a sign-in asks for the next code; a recovery code once | Playwright | planned (CI) |
 | LIVE-GUARD-1 | Live | security | a call in the Android app (D179) | the window protected (FLAG_SECURE) while their video is on screen, released when the call ends; never in the lobby or while waiting | jest | pass |
 | LIVE-GUARD-1b | Live | security | a call still connecting | protected already: their video can arrive before the call counts as live | jest | pass |
 | LIVE-GUARD-2 | Live | guard | the switch fails | the call goes on | jest | pass |
@@ -815,3 +831,4 @@ are defined in `recon.md` and routes in `architecture.md`. These are
 | 2026-12-03 | the owner's laptop: stage 27d (D178) | `uv run pytest` (dev database and a throwaway Redis); ruff, format, mypy; 5 mutants; the real `review-account` command on `datingapp_review_cli_test` (dropped) | pass: 498 passed; every mutant caught; the command made the account, printed the password once and refused a repeat and a bad address |
 | 2026-12-03 | the owner's laptop: D179 | app `jest` (all), `tsc`; 6 mutants | pass: 303 passed (LIVE-GUARD-1..4 new); every mutant caught |
 | 2026-12-03 | the owner's laptop: D180 | website `node --test` (all), `tsc`; both guide pages rendered (esbuild, react-dom/server) and looked at in Chrome under the website's CSP at 390, 320 and 1280 px; E2E-28 listed | pass: 52 passed; no overflow, console or CSP error, axe violation or font fetch on either page |
+| 2026-12-03 | the owner's laptop: D181 | API `uv run pytest` (dev database, a throwaway Redis), ruff, format, mypy, 15 mutants; `two-step-off` on `datingapp_two_step_cli_test` (dropped); app `jest`, `tsc`, 9 mutants; E2E-29 listed | pass: API 512 passed, app 310 passed; every API mutant caught; 8 of 9 app mutants (the ninth equivalent); the command looked, refused a stranger and a bad address, turned it off and signed out, then had nothing to do |

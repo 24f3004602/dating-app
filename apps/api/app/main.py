@@ -39,6 +39,9 @@ from app.modules.realtime.router import router as realtime_router
 from app.modules.safety.router import router as safety_router
 from app.modules.staff.challenges import Challenges
 from app.modules.staff.router import router as staff_router
+from app.modules.twostep.router import auth_router as second_step_router
+from app.modules.twostep.router import router as two_step_router
+from app.modules.twostep.tickets import SecondStepTickets
 from app.modules.waitlist.router import router as waitlist_router
 from app.openapi import install_openapi
 from app.providers.google import create_google
@@ -92,6 +95,7 @@ def create_app(settings: Settings | None = None, *, configure_logs: bool = True)
     app.state.redis = redis
     app.state.realtime = realtime
     app.state.staff_challenges = Challenges(redis, settings.rate_limit_prefix)
+    app.state.second_step = SecondStepTickets(redis, settings.rate_limit_prefix)
     app.state.payments = create_payments(settings)
     app.state.google = create_google(settings)
     app.state.ice = ice
@@ -153,6 +157,8 @@ def create_app(settings: Settings | None = None, *, configure_logs: bool = True)
         calls_router,
         staff_router,
         waitlist_router,
+        two_step_router,
+        second_step_router,
     ):
         app.include_router(router)
     install_openapi(app)

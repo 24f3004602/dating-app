@@ -119,6 +119,7 @@ export function ProfileScreen() {
       <View style={styles.account}>
         <ListRow label={t.profile.signOut} onPress={() => void signOut()} />
         <ListRow label={t.profile.signOutAll} hint={t.profile.signOutAllHint} onPress={() => void signOutEverywhere()} />
+        <ListRow label={t.twoStep.open} hint={t.twoStep.openHint} opens onPress={() => router.push("/two-step")} />
         <ListRow label={t.profile.deleteAccount} opens onPress={() => router.push("/delete-account")} />
       </View>
     </Screen>

@@ -1,10 +1,12 @@
-"""Command line: `datingapp-api serve | worker | seed-dev | staff-enrollment | invite | waitlist | delete-account`."""
+"""Command line: `datingapp-api serve | worker | seed-dev | staff-enrollment | invite | waitlist | delete-account |
+review-account | two-step-off`."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
 import sys
+import uuid
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -338,6 +340,50 @@ def _delete_account_command(args: argparse.Namespace) -> int:
     return 2 if failed else 0
 
 
+def _two_step_off_command(args: argparse.Namespace) -> int:
+    """Two-step sign-in off for a member who lost both the authenticator and the recovery codes
+    (D181). Only after confirming the request came from the account's own address (deploy.md,
+    "Two-step sign-in, lost"). Without --yes it only says what it would do."""
+    from app.clock import system_clock  # noqa: PLC0415 - command-only imports
+    from app.jobs import JobQueue, get_job_app  # noqa: PLC0415
+    from app.modules.auth.schemas import normalize_email  # noqa: PLC0415
+    from app.modules.twostep.service import OperatorOutcome, turn_off_by_operator  # noqa: PLC0415
+
+    try:
+        email = normalize_email(args.email)
+    except ValueError as exc:
+        print(f"two-step-off: {exc}", file=sys.stderr)
+        return 2
+    settings = get_settings()
+
+    async def go() -> tuple[OperatorOutcome, uuid.UUID | None]:
+        engine = create_engine(settings)
+        try:
+            async with create_session_factory(engine)() as session:
+                return await turn_off_by_operator(
+                    session, JobQueue(get_job_app()), email, system_clock(), apply=args.yes
+                )
+        finally:
+            await engine.dispose()
+
+    outcome, user_id = run_async(go)
+    messages = {
+        OperatorOutcome.no_account: "no account with that email",
+        OperatorOutcome.already_off: f"{user_id} doesn't use two-step sign-in: nothing to do",
+        OperatorOutcome.would_turn_off: (
+            f"{user_id} would have two-step sign-in turned off, every device signed out and an email sent."
+            " Nothing changed: add --yes to do it."
+        ),
+        OperatorOutcome.turned_off: (
+            f"{user_id}: two-step sign-in is off, every device is signed out, and the member was emailed."
+            " They sign in with the password now, and can set it up again."
+        ),
+    }
+    failed = outcome is OperatorOutcome.no_account
+    print(f"two-step-off: {messages[outcome]}", file=sys.stderr if failed else sys.stdout)
+    return 2 if failed else 0
+
+
 def _worker_command(_: argparse.Namespace) -> int:
     from app.clock import system_clock  # noqa: PLC0415 - worker-only imports
     from app.jobs import WorkerContext, get_job_app, open_worker_pool, set_worker_context  # noqa: PLC0415
@@ -452,6 +498,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     review.add_argument("email")
     review.set_defaults(func=_review_account_command)
+    two_step = sub.add_parser(
+        "two-step-off", help="a member lost their authenticator and recovery codes (confirm it's theirs first)"
+    )
+    two_step.add_argument("email")
+    two_step.add_argument("--yes", action="store_true", help="do it (without this, only say what would happen)")
+    two_step.set_defaults(func=_two_step_off_command)
     args = parser.parse_args(argv)
     result: int = args.func(args)
     return result

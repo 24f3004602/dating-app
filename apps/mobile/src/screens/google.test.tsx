@@ -292,3 +292,21 @@ test("the web app's deletion finishes on its return from Google, for a signed-in
   expect(googleCalls(calls).map((c) => c.body)).toEqual([{ google: { code: "code-from-google", code_verifier: "w".repeat(43) } }]);
   expect(SecureStore.deleteItemAsync).toHaveBeenCalledWith("session_token");
 });
+
+test("TWO-STEP-APP-7 (D181): an account with two-step sign-in asks for its code after Google, on the phone and on the web", async () => {
+  const ticket = "g".repeat(43);
+  start.mockResolvedValue({ kind: "token", idToken: "id-token-from-google" });
+  const { api } = fakeApi({
+    "GET /v1/auth/google": () => ON,
+    "POST /v1/auth/google": () => problem(401, "second_step_required", { ticket }),
+  });
+  await renderWithApp(<SignInScreen />, api);
+  await fireEvent.press(await screen.findByRole("button", { name: t.google.button }));
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/second-step"));
+  expect(screen.queryByText(t.common.unknownError)).toBeNull();
+
+  // The web app, back from Google's page, replaces the page it's on.
+  back.mockReturnValue({ kind: "code", purpose: "sign-in", code: "code-from-google", verifier: "v".repeat(43), restore: false, from: "/sign-in" });
+  await renderWithApp(<GoogleReturnScreen />, api);
+  await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/second-step"));
+});

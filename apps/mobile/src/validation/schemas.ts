@@ -88,6 +88,11 @@ export type DeleteAccountValues = z.input<typeof deleteAccountSchema>;
 export const codeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, { error: "Enter the 6-digit code." }) });
 export type CodeValues = z.input<typeof codeSchema>;
 
+/** Two-step sign-in (D181): a recovery code as people type it (spaces, dashes, capitals). */
+export const recoveryCodeSchema = z.object({
+  code: z.string().trim().min(8, { error: "Enter one of your recovery codes." }).max(32, { error: "Enter one of your recovery codes." }),
+});
+
 export const resetRequestSchema = z.object({ email });
 export const resetConfirmSchema = z.object({
   code: z.string().trim().regex(/^\d{6}$/, { error: "Enter the 6-digit code." }),

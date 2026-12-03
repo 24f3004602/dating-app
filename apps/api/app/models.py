@@ -15,6 +15,7 @@ from app.modules.privacy.models import DeletedAccount
 from app.modules.profiles.models import Area, Profile, ProfilePrompt
 from app.modules.safety.models import ModerationAction, Report, ReportFrame
 from app.modules.staff.models import StaffEnrollment, StaffMfa, StaffRecoveryCode
+from app.modules.twostep.models import MemberRecoveryCode, MemberTwoStep
 from app.modules.waitlist.models import WaitlistEntry
 
 __all__ = [
@@ -33,6 +34,8 @@ __all__ = [
     "Match",
     "MatchRead",
     "MemberNotice",
+    "MemberRecoveryCode",
+    "MemberTwoStep",
     "Message",
     "ModerationAction",
     "NotificationPrefs",

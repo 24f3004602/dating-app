@@ -50,13 +50,15 @@ from app.modules.auth.service import (
     _open_session,
     _user_by_email,
     age_on,
-    deletion_pending,
     email_barred,
     invited,
     local_today,
+    may_sign_in,
     me_out,
-    purge_after,
+    restore_account,
 )
+from app.modules.twostep import gate
+from app.modules.twostep.tickets import SecondStepTickets
 from app.providers.google import GoogleIdentity, GoogleSignIn, GoogleTokenError, GoogleUnavailableError
 from app.ratelimit import Limit
 
@@ -117,19 +119,19 @@ async def _linked_user(session: AsyncSession, subject: str) -> tuple[User, UserI
     return (row[0], row[1]) if row else None
 
 
-def _may_sign_in(session: AsyncSession, user: User, *, restore: bool) -> None:
-    """The same answers as a password sign-in (service.login)."""
-    if user.status is UserStatus.deactivated and deletion_pending(user):
-        if not restore:
-            raise ApiError(
-                403, "deletion_scheduled", "This account is waiting to be deleted. You can still keep it.",
-                extra={"purge_after": purge_after(user).isoformat()},
-            )  # fmt: skip
-        user.status = UserStatus.active
-        user.deletion_requested_at = None
-        _audit(session, "account.restored", user.id, actor=user.id)
-    if user.status is not UserStatus.active:
-        raise ApiError(403, f"account_{user.status.value}", "This account cannot sign in. Contact support.")
+async def _may_sign_in(
+    session: AsyncSession, tickets: SecondStepTickets, user: User, *, restore: bool, now: datetime
+) -> None:
+    """The same answers as a password sign-in (service.login), the second step included (D181):
+    an account with two-step sign-in gets a ticket for its code, and is kept (restored) only
+    once the code is right."""
+    restoring = may_sign_in(user, restore=restore)
+    if await gate.is_on(session, user.id):
+        _audit(session, "auth.google_ok", user.id, actor=user.id)
+        await session.commit()
+        raise await gate.required(tickets, user.id, restore=restoring, via="google", now=now)
+    if restoring:
+        restore_account(session, user)
 
 
 async def _who(
@@ -161,6 +163,7 @@ async def sign_in(
     google: GoogleSignIn,
     data: GoogleSignInIn,
     *,
+    tickets: SecondStepTickets,
     ip: str,
     user_agent: str | None,
 ) -> GoogleSignInOut:
@@ -170,8 +173,8 @@ async def sign_in(
     linked = await _linked_user(session, identity.subject)
     if linked is not None:
         user, link = linked
-        _may_sign_in(session, user, restore=data.restore)
         link.last_used_at = now
+        await _may_sign_in(session, tickets, user, restore=data.restore, now=now)
         _audit(session, "auth.google_login", user.id, actor=user.id)
         out = _session_out(ctx, session, user, now, user_agent)
         await session.commit()
@@ -186,7 +189,7 @@ async def sign_in(
                 "This email address already has an account. Sign in with your email and password.",
             )  # fmt: skip
         # The address is theirs (Google is its provider): link this Google account and sign in.
-        _may_sign_in(session, existing, restore=data.restore)
+        await _may_sign_in(session, tickets, existing, restore=data.restore, now=now)
         session.add(UserIdentity(provider=PROVIDER, subject=identity.subject, user_id=existing.id,
                                  created_at=now, last_used_at=now))  # fmt: skip
         _audit(session, "auth.google_linked", existing.id, actor=existing.id)
@@ -210,7 +213,13 @@ async def confirms(
 
 
 async def complete(
-    ctx: AuthContext, session: AsyncSession, data: GoogleCompleteIn, ip: str, user_agent: str | None
+    ctx: AuthContext,
+    session: AsyncSession,
+    data: GoogleCompleteIn,
+    ip: str,
+    user_agent: str | None,
+    *,
+    tickets: SecondStepTickets,
 ) -> SessionOut:
     s = ctx.settings
     now = ctx.clock()
@@ -236,7 +245,7 @@ async def complete(
     # Sent twice, or finished in another tab: the account exists, so sign in.
     linked = await _linked_user(session, identity.subject)
     if linked is not None:
-        _may_sign_in(session, linked[0], restore=False)
+        await _may_sign_in(session, tickets, linked[0], restore=False, now=now)
         out = _session_out(ctx, session, linked[0], now, user_agent)
         await session.commit()
         return out

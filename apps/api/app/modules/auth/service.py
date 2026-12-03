@@ -65,6 +65,8 @@ from app.modules.auth.schemas import (
 )
 from app.modules.privacy.models import DeletedAccount
 from app.modules.privacy.retention import ACCOUNT_GRACE
+from app.modules.twostep import gate
+from app.modules.twostep.tickets import SecondStepTickets
 from app.providers.email import EmailSender
 from app.providers.identity import IdentityStatus
 from app.ratelimit import Limit, RateLimiter
@@ -101,6 +103,12 @@ class Notice(enum.StrEnum):
     signup_attempt = "signup_attempt"
     password_changed = "password_changed"  # noqa: S105 - a notice kind
     password_locked = "password_locked"  # noqa: S105 - a notice kind
+    # Two-step sign-in (D181): turned on or off, new recovery codes, and the right password
+    # with too many wrong codes (someone may know the password).
+    two_step_on = "two_step_on"
+    two_step_off = "two_step_off"
+    recovery_codes_new = "recovery_codes_new"
+    second_step_failing = "second_step_failing"
 
 
 @dataclass(frozen=True)
@@ -447,10 +455,46 @@ async def verify_email(
     return SessionOut(token=token, expires_at=expires, user=me_out(user, ctx.settings, now))
 
 
-async def login(
-    ctx: AuthContext, session: AsyncSession, data: LoginIn, ip: str, user_agent: str | None, *, restore: bool = False
+def may_sign_in(user: User, *, restore: bool) -> bool:
+    """The account's state, told to whoever proved they hold it (the right password, or Google):
+    raises if it can't sign in. True when signing in keeps an account waiting to be deleted
+    (`restore`, D083), which `restore_account` does once the sign-in is complete."""
+    restoring = user.status is UserStatus.deactivated and deletion_pending(user)
+    if restoring and not restore:
+        raise ApiError(
+            403, "deletion_scheduled", "This account is waiting to be deleted. You can still keep it.",
+            extra={"purge_after": purge_after(user).isoformat()},
+        )  # fmt: skip
+    if not restoring and user.status is not UserStatus.active:
+        raise ApiError(403, f"account_{user.status.value}", "This account cannot sign in. Contact support.")
+    return restoring
+
+
+def restore_account(session: AsyncSession, user: User) -> None:
+    user.status = UserStatus.active
+    user.deletion_requested_at = None
+    _audit(session, "account.restored", user.id, actor=user.id)
+
+
+def open_session(
+    ctx: AuthContext, session: AsyncSession, user: User, now: datetime, user_agent: str | None
 ) -> SessionOut:
-    """Sign in. With `restore`, an account waiting for deletion is kept (D083)."""
+    token, expires = _open_session(session, ctx.settings, user, now, user_agent)
+    return SessionOut(token=token, expires_at=expires, user=me_out(user, ctx.settings, now))
+
+
+async def login(
+    ctx: AuthContext,
+    session: AsyncSession,
+    data: LoginIn,
+    ip: str,
+    user_agent: str | None,
+    *,
+    tickets: SecondStepTickets,
+    restore: bool = False,
+) -> SessionOut:
+    """Sign in. With `restore`, an account waiting for deletion is kept (D083). An account with
+    two-step sign-in (D181) gets a ticket for its code instead of a session (gate.required)."""
     s = ctx.settings
     now = ctx.clock()
     await ctx.limiter.hit(LOGIN_IP, ip)
@@ -475,25 +519,21 @@ async def login(
     # The password is right, so the account's state can be told to its holder.
     if user.status is UserStatus.pending:
         raise ApiError(403, "email_not_verified", "Confirm your email address first: we can send a new code.")
-    if user.status is UserStatus.deactivated and deletion_pending(user):
-        if not restore:
-            raise ApiError(
-                403, "deletion_scheduled", "This account is waiting to be deleted. You can still keep it.",
-                extra={"purge_after": purge_after(user).isoformat()},
-            )  # fmt: skip
-        user.status = UserStatus.active
-        user.deletion_requested_at = None
-        _audit(session, "account.restored", user.id, actor=user.id)
-    if user.status is not UserStatus.active:
-        raise ApiError(403, f"account_{user.status.value}", "This account cannot sign in. Contact support.")
+    restoring = may_sign_in(user, restore=restore)
 
     user.failed_login_count = 0
     if ctx.passwords.needs_rehash(user.password_hash):
         user.password_hash = ctx.passwords.hash(data.password)
-    token, expires = _open_session(session, s, user, now, user_agent)
+    if await gate.is_on(session, user.id):
+        _audit(session, "auth.password_ok", user.id, actor=user.id)
+        await session.commit()
+        raise await gate.required(tickets, user.id, restore=restoring, via="password", now=now)
+    if restoring:
+        restore_account(session, user)
+    out = open_session(ctx, session, user, now, user_agent)
     _audit(session, "auth.login", user.id, actor=user.id)
     await session.commit()
-    return SessionOut(token=token, expires_at=expires, user=me_out(user, s, now))
+    return out
 
 
 async def request_password_reset(ctx: AuthContext, session: AsyncSession, email: str, ip: str) -> None:
@@ -688,5 +728,9 @@ async def send_notice(
         Notice.signup_attempt: emails.signup_attempt,
         Notice.password_changed: emails.password_changed,
         Notice.password_locked: emails.password_locked,
+        Notice.two_step_on: emails.two_step_on,
+        Notice.two_step_off: emails.two_step_off,
+        Notice.recovery_codes_new: emails.recovery_codes_new,
+        Notice.second_step_failing: emails.second_step_failing,
     }[notice]
     await sender.send(make(user.email_normalized, settings.brand_name))

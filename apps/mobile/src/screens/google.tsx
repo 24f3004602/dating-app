@@ -28,7 +28,7 @@ type SignInBody = Schemas["GoogleSignInIn"];
 
 /** Google's answer, sent to the API: signed in, a new account to finish, or why not. */
 function useGoogleAnswer(navigate: "push" | "replace") {
-  const { api, signIn, setGoogleSignUp } = useAuth();
+  const { api, signIn, setGoogleSignUp, setSecondStep } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -54,6 +54,12 @@ function useGoogleAnswer(navigate: "push" | "replace") {
     } catch (err) {
       if (err instanceof ApiError && err.code === "deletion_scheduled") {
         setScheduled({ purgeAfter: err.purgeAfter });
+      } else if (err instanceof ApiError && err.secondStep) {
+        // Two-step sign-in (D181): Google said who it is; the code comes next.
+        setScheduled(null);
+        setSecondStep(err.secondStep);
+        if (navigate === "push") router.push("/second-step");
+        else router.replace("/second-step");
       } else {
         setScheduled(null);
         setFailure(messageFor(err));

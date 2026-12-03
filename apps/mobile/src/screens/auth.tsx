@@ -199,7 +199,7 @@ export function VerifyScreen() {
 }
 
 export function SignInScreen({ cookieSessions = COOKIE_SESSIONS }: { cookieSessions?: boolean } = {}) {
-  const { api, signIn } = useAuth();
+  const { api, signIn, setSecondStep } = useAuth();
   const router = useRouter();
   const [failure, setFailure] = useState<string | null>(null);
   // The web app (D152): the session cookie can end when the browser closes, for shared computers.
@@ -222,6 +222,12 @@ export function SignInScreen({ cookieSessions = COOKIE_SESSIONS }: { cookieSessi
       } catch (err) {
         if (err instanceof ApiError && err.code === "deletion_scheduled") {
           setScheduled({ purgeAfter: err.purgeAfter });
+          return;
+        }
+        if (err instanceof ApiError && err.secondStep) {
+          // Two-step sign-in (D181): the password was right; the code comes next.
+          setSecondStep(err.secondStep);
+          router.push("/second-step" as Href);
           return;
         }
         setScheduled(null);

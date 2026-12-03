@@ -10,6 +10,7 @@ The owner's request ("fix these"): Live calls kept out of screen recordings on A
 
 - **30a, Live calls kept out of screenshots on Android (D179): built and tested here.** FLAG_SECURE on the app's window while the other person's video is on screen (connecting or live), from the app's own Android module; chats stay capturable (evidence). App 303 passed (LIVE-GUARD-1..4), `tsc`, 6 mutants caught. Not yet: the Android build in CI, a call on a phone (DEVICE-GUARD-1).
 - **30b, the safety guide on the website (26b, D180): built and tested here.** `/safety` and `/hi/safety`: the app's guide for anyone, helplines as phone links, from both home pages and every document; the home pages also link `/delete-account`. Website 52 passed (SAFE-WEB-1..4), `tsc`; both pages checked in Chrome at three widths (no overflow, CSP error or axe violation). **Waiting for the owner:** the Hindi review (`hindi-review.md` rows 72-117) before release.
+- **30c, members' optional two-step sign-in (D181): built and tested here.** An authenticator code as well as the password, set up under You; every sign-in (password, restore, Google) asks for it; recovery codes; `datingapp-api two-step-off` for a member who lost everything. Migration 0026. API 512 passed, app 310 passed; 23 of 24 mutants caught (the other equivalent). Not yet: released (migration 0026 with the API, the web app and a new APK); on a phone.
 
 ## Stage 29, all of India and LGBTQ+ members (D160): live
 

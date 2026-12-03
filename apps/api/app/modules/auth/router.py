@@ -22,6 +22,7 @@ from app.modules.auth.schemas import (
     SessionOut,
     VerifyEmailIn,
 )
+from app.modules.twostep.tickets import SecondStepTickets
 from app.openapi import problems
 from app.providers.google import GoogleSignIn
 from app.realtime import RealtimeHub
@@ -30,6 +31,12 @@ from app.realtime import RealtimeHub
 def _hub(request: Request) -> RealtimeHub:
     hub: RealtimeHub = request.app.state.realtime
     return hub
+
+
+def tickets(request: Request) -> SecondStepTickets:
+    """Sign-ins waiting for their second step (D181)."""
+    found: SecondStepTickets = request.app.state.second_step
+    return found
 
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"], responses=problems(422, 429, 503))
@@ -80,7 +87,11 @@ async def resend_code(body: EmailIn, ctx: AuthCtx, db: DbSession, ip: ClientIp) 
     return Accepted()
 
 
-@router.post("/login", responses=problems(401, 403), summary="Sign in with email and password")
+@router.post(
+    "/login",
+    responses=problems(401, 403),
+    summary="Sign in with email and password; with two-step sign-in, 401 second_step_required and a ticket (D181)",
+)
 async def login(
     body: LoginIn,
     request: Request,
@@ -91,7 +102,7 @@ async def login(
     ip: ClientIp,
     cookie: SessionCookie = None,
 ) -> SessionOut:
-    out = await service.login(ctx, db, body, ip, request.headers.get("user-agent"))
+    out = await service.login(ctx, db, body, ip, request.headers.get("user-agent"), tickets=tickets(request))
     return cookies.deliver(out, response, cookie, ctx.clock())
 
 
@@ -110,7 +121,9 @@ async def restore(
     ip: ClientIp,
     cookie: SessionCookie = None,
 ) -> SessionOut:
-    out = await service.login(ctx, db, body, ip, request.headers.get("user-agent"), restore=True)
+    out = await service.login(
+        ctx, db, body, ip, request.headers.get("user-agent"), tickets=tickets(request), restore=True
+    )
     return cookies.deliver(out, response, cookie, ctx.clock())
 
 
@@ -144,7 +157,7 @@ async def google_sign_in(
     cookie: SessionCookie = None,
 ) -> GoogleSignInOut:
     out = await google_auth.sign_in(
-        ctx, db, _google(request), body, ip=ip, user_agent=request.headers.get("user-agent")
+        ctx, db, _google(request), body, tickets=tickets(request), ip=ip, user_agent=request.headers.get("user-agent")
     )
     if out.session is None:
         return out  # someone new: a ticket to finish, no session yet
@@ -154,7 +167,7 @@ async def google_sign_in(
 @router.post(
     "/google/complete",
     status_code=status.HTTP_201_CREATED,
-    responses=problems(400, 403, 409),
+    responses=problems(400, 401, 403, 409),
     summary="Finish a Google sign-up: date of birth (18+) and the current documents; opens a session",
 )
 async def google_complete(
@@ -167,7 +180,7 @@ async def google_complete(
     ip: ClientIp,
     cookie: SessionCookie = None,
 ) -> SessionOut:
-    out = await google_auth.complete(ctx, db, body, ip, request.headers.get("user-agent"))
+    out = await google_auth.complete(ctx, db, body, ip, request.headers.get("user-agent"), tickets=tickets(request))
     return cookies.deliver(out, response, cookie, ctx.clock())
 
 

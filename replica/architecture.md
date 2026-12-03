@@ -256,6 +256,7 @@ Who: **P** public, **M** signed-in member, **Mod** moderator, **Adm** admin.
 - **Admin protection:**
   - Every `/v1/admin/*` route requires a role on the server.
   - Next.js middleware only improves the experience; the API is the authority.
+  - Members can add two-step sign-in (D181): `/v1/me/two-step` (set up with the password and a first code, turn off, new recovery codes); every sign-in into such an account (password, restore, Google) answers 401 `second_step_required` with a 5-minute ticket, finished at `POST /v1/auth/second-step`.
   - Staff sessions are separate (`web_admin`: 12 hours, 30 minutes idle) and open only after two-factor sign-in (TOTP or a recovery code). The first enrolment needs a one-time token from another admin or the server CLI (D090).
 - **Logging:**
   - Structured JSON with request IDs and user IDs.
