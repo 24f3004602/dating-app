@@ -13,7 +13,11 @@ export function messageFor(error: unknown): string {
   if (error.code === "verification_failed") return t.verify.failed;
   if (error.code === "area_change_limited") return t.editProfile.areaLimited;
   const known = (t.errors as Record<string, string>)[error.code];
-  return known ?? t.common.unknownError;
+  if (known) return known;
+  // A server change this version can't follow (D176): any code ending in `app_update` asks for the newer app,
+  // so a future one reads as "update" here rather than as an unknown error (0.1.17 couldn't, D170).
+  if (error.code === "app_update" || error.code.endsWith("_app_update")) return t.common.updateApp;
+  return t.common.unknownError;
 }
 
 /** Field-level messages from a 422 validation problem, keyed by body field. */

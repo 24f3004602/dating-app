@@ -49,7 +49,7 @@ export type LiveRtc = {
   openCamera(): Promise<StreamLike>;
   link(ice: IceConfig, camera: StreamLike): Link;
   callAudio?: CallAudio;
-  /** Live's nudity check on this device, where it can run (the web app). */
+  /** Live's nudity check on this device, where it can run (the web app; the Android app from 0.1.21, D171). */
   check?: CheckModel;
 };
 

@@ -140,3 +140,10 @@ test("server text is never shown: codes map to the app's own words", () => {
   expect(messageFor(new ApiError(403, "account_banned"))).toBe(t.signIn.blocked);
   expect(messageFor(new ApiError(500, "something_new"))).toBe(t.common.unknownError);
 });
+
+test("APP-UPDATE-1: a code this version doesn't know but that asks for the newer app says so (D176)", () => {
+  expect(messageFor(new ApiError(409, "chat_app_update"))).toBe(t.common.updateApp);
+  expect(messageFor(new ApiError(409, "app_update"))).toBe(t.common.updateApp);
+  expect(messageFor(new ApiError(409, "live_app_update"))).toBe(t.errors.live_app_update); // its own words first
+  expect(messageFor(new ApiError(409, "app_updated_elsewhere"))).toBe(t.common.unknownError);
+});

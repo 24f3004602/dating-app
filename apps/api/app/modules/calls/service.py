@@ -387,6 +387,8 @@ async def accept_rules(
     if version != rules_version(settings):
         raise ApiError(409, "live_rules_changed", "The Live rules have changed. Please read them again.")
     if version == RULES_VERSION_CHECKED and not check_rule:
+        # D176: a code ending in `_app_update` reads as "update the app" in apps from 0.1.25 even if they
+        # don't know it; 0.1.17 and older show a generic error for this one.
         raise ApiError(409, "live_app_update", "Update the app to read the new Live rules.")
     await session.execute(
         pg_insert(CallMember)

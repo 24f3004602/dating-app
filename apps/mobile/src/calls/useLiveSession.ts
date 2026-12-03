@@ -15,7 +15,7 @@ export const platformRtc: LiveRtc = {
   openCamera,
   link: (ice, camera) => makeLink(peerConnection(), ice, camera),
   callAudio,
-  check: liveCheck(), // the web app's; none on phones yet (29d)
+  check: liveCheck(), // the web app's (check.web.ts) or the Android module's (check.ts, D171); none in Expo Go
 };
 
 export function useLiveSession(rtc: LiveRtc = platformRtc): { state: LiveState; session: LiveSession } {

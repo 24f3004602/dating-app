@@ -28,6 +28,7 @@ export const en = {
     back: "Back",
     networkError: "We couldn't reach the server. Check your connection and try again.",
     unknownError: "Something went wrong. Please try again.",
+    updateApp: "This needs the latest version of the app. Update it, then try again.",
     tooMany: "Too many attempts. Please wait a little and try again.",
   },
   welcome: {
