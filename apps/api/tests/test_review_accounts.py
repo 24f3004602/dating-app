@@ -94,14 +94,19 @@ async def test_the_command_makes_a_complete_account_that_signs_in(
     assert len(made.password) == 24
     async with db() as s:
         user = (await s.execute(select(User).where(User.id == made.user_id))).scalar_one()
-        assert user.review_account and user.status.value == "active" and user.email_verified_at == now
+        assert user.review_account
+        assert user.status.value == "active"
+        assert user.email_verified_at == now
         profile = await s.get(Profile, made.user_id)
-        assert profile is not None and not profile.discovery_paused
+        assert profile is not None
+        assert not profile.discovery_paused
         photos = (await s.execute(select(Photo).where(Photo.user_id == made.user_id))).scalars().all()
         assert [p.moderation_state for p in photos] == [ModerationState.approved] * 2
-        versions = {(c.kind.value, c.version) for c in (await s.execute(select(Consent).where(Consent.user_id == made.user_id))).scalars()}  # fmt: skip
+        consents = (await s.execute(select(Consent).where(Consent.user_id == made.user_id))).scalars()
+        versions = {(c.kind.value, c.version) for c in consents}
         assert versions == {("terms", settings.terms_version), ("privacy", settings.privacy_version)}
-        audit = await s.execute(select(func.count()).where(AuditLog.action == "account.review_created", AuditLog.target_id == made.user_id))  # fmt: skip
+        made_it = (AuditLog.action == "account.review_created", AuditLog.target_id == made.user_id)
+        audit = await s.execute(select(func.count()).where(*made_it))
         assert audit.scalar_one() == 1
     r = await client.post("/v1/auth/login", json={"email": "review@example.com", "password": made.password})
     assert r.status_code == 200, r.text
