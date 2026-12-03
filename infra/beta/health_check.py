@@ -76,6 +76,26 @@ def counts_sql(since: float) -> str:
         f"(select count(*) from audit_log where action in ({staff}) and created_at > to_timestamp({int(since)}))"
     )
 
+def check_sql(since: float) -> str:
+    """Live's nudity check (D167, D177): warnings | holds | holds staff dismissed (false alarms) since
+    `since` (a Unix time this script made), then the same three over the last 7 days. Counts only."""
+    after = f"to_timestamp({int(since)})"
+    week = "now() - interval '7 days'"
+
+    def flags(outcome: str, start: str) -> str:
+        return f"(select count(*) from live_check_flags where outcome = '{outcome}' and created_at > {start})"
+
+    def dismissed(start: str) -> str:
+        return (
+            "(select count(*) from reports where source = 'live_check' and status = 'dismissed' "
+            f"and resolved_at > {start})"
+        )
+
+    parts = [flags("warned", after), flags("held", after), dismissed(after)]
+    parts += [flags("warned", week), flags("held", week), dismissed(week)]
+    return "select " + " || '|' || ".join(parts)
+
+
 Runner = Callable[[list[str]], tuple[int, str]]
 Fetcher = Callable[[str], str | None]
 
@@ -209,6 +229,28 @@ def parse_counts(text: str) -> tuple[int, int, int, int]:
     """The four numbers of `counts_sql`."""
     failed, wait, members, staff = (int(n) for n in text.strip().split("|"))
     return failed, wait, members, staff
+
+
+def parse_check(text: str) -> tuple[int, int, int, int, int, int]:
+    """The six numbers of `check_sql`."""
+    numbers = tuple(int(n) for n in text.strip().split("|"))
+    if len(numbers) != 6:
+        raise ValueError(text)
+    return numbers  # type: ignore[return-value]
+
+
+def check_events(counts: tuple[int, int, int, int, int, int]) -> tuple[list[str], str]:
+    """The nudity check's news since the last run, and its week for the summary (D177)."""
+    warned, held, dismissed, week_warned, week_held, week_dismissed = counts
+    events = []
+    if warned:
+        events.append(f"Live's nudity check warned {warned} member(s) since the last check (no pictures are kept for a warning)")
+    if held:
+        events.append(f"Live's nudity check held {held} profile(s) for review since the last check: decide in the console")
+    if dismissed:
+        events.append(f"{dismissed} nudity-check hold(s) dismissed since the last check: false alarms, worth a look")
+    note = f"{week_warned} warnings, {week_held} holds, {week_dismissed} dismissed in 7 days"
+    return events, note
 
 
 def disk_problem(path: Path, min_gb: float = DISK_MIN_GB) -> tuple[str | None, str]:
@@ -365,6 +407,18 @@ def collect(
         r.notes["sign-ins"] = f"{members} failed in the last hour"
         if staff:
             r.events.append(f"{staff} failed staff sign-in, two-factor or enrolment attempt(s) since the last check")
+
+    code, out = runner([*psql, check_sql(since)])
+    try:
+        check = parse_check(out) if code == 0 else None
+    except ValueError:
+        check = None
+    if check is None:
+        r.problems["nudity check"] = "the nudity check's records couldn't be read"
+    else:
+        events, r.notes["nudity check"] = check_events(check)
+        r.events += events
+        r.problems["nudity check"] = None
 
     code, out = runner(["docker", "compose", "logs", "--since", "60m", "--no-log-prefix", "api"])
     if code != 0:

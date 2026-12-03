@@ -35,9 +35,12 @@ def access_line(status: int) -> str:
 class FakeDocker:
     """Answers the health check's docker commands from fixed text."""
 
-    def __init__(self, ps: str | None = None, jobs: str = "0|-1|0|0", logs: str = "", up: bool = True) -> None:
+    def __init__(
+        self, ps: str | None = None, jobs: str = "0|-1|0|0", logs: str = "", up: bool = True,
+        check: str = "0|0|0|0|0|0",
+    ) -> None:  # fmt: skip
         self.ps = healthy_ps() if ps is None else ps
-        self.jobs, self.logs, self.up = jobs, logs, up
+        self.jobs, self.logs, self.up, self.check = jobs, logs, up, check
 
     def __call__(self, args: list[str]) -> tuple[int, str]:
         if not self.up:
@@ -47,6 +50,8 @@ class FakeDocker:
             return 0, SERVICES
         if " ps " in f" {joined} ":
             return 0, self.ps
+        if "psql" in joined and "live_check_flags" in joined:
+            return 0, self.check + "\n"
         if "psql" in joined:
             return 0, self.jobs + "\n"
         if " logs " in f" {joined} ":
@@ -153,7 +158,10 @@ class CollectTests(unittest.TestCase):
             r = run_collect(d)
         self.assertEqual(r.failing, {})
         self.assertEqual(r.events, [])
-        self.assertEqual(set(r.problems), {"services", "ready", "backup", "jobs", "sign-ins", "errors", "disk"})
+        self.assertEqual(
+            set(r.problems), {"services", "ready", "backup", "jobs", "sign-ins", "nudity check", "errors", "disk"}
+        )
+        self.assertEqual(r.notes["nudity check"], "0 warnings, 0 holds, 0 dismissed in 7 days")
 
     def test_each_problem(self) -> None:  # HEALTH-6
         with Backups(age_h=50) as d:
@@ -183,6 +191,39 @@ class CollectTests(unittest.TestCase):
             staff = run_collect(d, jobs="0|-1|0|2")
             self.assertEqual(staff.events, ["2 failed staff sign-in, two-factor or enrolment attempt(s) since the last check"])
             self.assertEqual(staff.failing, {})
+
+
+class NudityCheckTests(unittest.TestCase):
+    def test_firings_are_events_and_the_week_a_note(self) -> None:  # HEALTH-11
+        with Backups() as d:
+            r = run_collect(d, check="2|1|1|5|2|1")
+        self.assertEqual(r.events, [
+            "Live's nudity check warned 2 member(s) since the last check (no pictures are kept for a warning)",
+            "Live's nudity check held 1 profile(s) for review since the last check: decide in the console",
+            "1 nudity-check hold(s) dismissed since the last check: false alarms, worth a look",
+        ])  # fmt: skip
+        self.assertEqual(r.notes["nudity check"], "5 warnings, 2 holds, 1 dismissed in 7 days")
+        self.assertEqual(r.failing, {})
+        self.assertEqual(hc.decide({"last_run": NOW - 3600}, r.failing, r.events, NOW), "alert")
+
+    def test_a_quiet_week_sends_nothing_new(self) -> None:  # HEALTH-11
+        with Backups() as d:
+            r = run_collect(d, check="0|0|0|3|0|0")
+        self.assertEqual(r.events, [])
+        self.assertEqual(r.notes["nudity check"], "3 warnings, 0 holds, 0 dismissed in 7 days")
+
+    def test_unreadable_records_are_a_problem(self) -> None:  # HEALTH-11
+        with Backups() as d:
+            r = run_collect(d, check="0|0")
+        self.assertEqual(r.failing["nudity check"], "the nudity check's records couldn't be read")
+
+    def test_sql(self) -> None:  # HEALTH-11
+        sql = hc.check_sql(1_800_000_000.9)
+        self.assertIn("to_timestamp(1800000000)", sql)
+        self.assertIn("outcome = 'warned'", sql)
+        self.assertIn("outcome = 'held'", sql)
+        self.assertIn("source = 'live_check' and status = 'dismissed'", sql)
+        self.assertEqual(sql.count("interval '7 days'"), 3)
 
 
 class DecideTests(unittest.TestCase):
