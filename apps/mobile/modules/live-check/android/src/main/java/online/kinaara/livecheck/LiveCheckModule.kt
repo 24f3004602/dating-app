@@ -2,6 +2,7 @@ package online.kinaara.livecheck
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.util.Log
 import android.view.WindowManager
 import com.facebook.react.bridge.ReactContext
 import com.oney.WebRTCModule.WebRTCModule
@@ -189,6 +190,9 @@ class LiveCheckModule : Module() {
           bitmap.recycle()
         }
       }
+      // One line a look, numbers only (never a picture), for device passes over adb (D184): logcat
+      // stays on the phone, and other apps can't read it.
+      Log.i(TAG, "look score=%.3f skin=%.3f confirm=%s crossed=%b".format(score, skin, confirm?.let { "%.3f".format(it) } ?: "-", still != null))
       return mapOf("score" to score, "skin" to skin, "confirm" to confirm, "still" to still)
     } finally {
       grab.release()
@@ -309,6 +313,7 @@ class LiveCheckModule : Module() {
   }
 
   private companion object {
+    const val TAG = "LiveCheck"
     const val MODEL = "nsfw_mobilenet_v2.tflite"
     const val CONFIRM_MODEL = "nsfw_vit_tiny_384.tflite"
     const val CONFIRM_SIZE = 384
