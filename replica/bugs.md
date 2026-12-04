@@ -173,6 +173,23 @@ Evidence: the CI log of mobile 45529108937; the same test passed on `1a25f3d` an
 Suspected cause: confirmed. The price heading comes with the plan query; the pass section, with that line, shows a loader until the member's own payment query answers. The test waited for the price, then looked for the line at once.
 Status: fixed. The test waits for the line too (`findByText`); no other test in the file reads the section before waiting for it.
 
+### BUG-011: no file upload from the Android app ever reached the server
+
+- Severity: S1 (members on the APK can't add photos or ask for the blue tick; Live's nudity check covers the video but never tells the server, so nobody is warned)
+- Flow / case: the photo upload, the blue tick's selfie, Live's flag (`apps/mobile/src/api/hooks.ts`, `apps/mobile/src/api/live.ts`)
+- Screen: Photos; the blue tick; Live
+- Build: every APK up to 0.1.30  Browser / device: the owner's Pixel 8 Pro, against the live beta (2026-12-04)
+
+Steps
+1. In the Android app, Photos, then Add a photo, then any picture.
+2. Or: in a Live call, let the phone's nudity check fire.
+
+Expected: the photo is uploaded (waiting for review); the check's flag reaches the server and the other person is warned.
+Actual: "We couldn't reach the server"; the phone's check covered the video (call 4) but no `POST /v1/calls/{id}/flag` reached the API, and no `POST /v1/me/photos` either. JSON requests from the same phone worked.
+Evidence: the API's access log (no such POST at all); the same multipart uploads from the laptop through Cloudflare, the tunnel and Caddy, with a length, chunked over HTTP/2 and over HTTP/1.1, all reached the API (401 without a session); the phone's own log held no networking error, because React Native's fetch polyfill reports only "Network request failed".
+Suspected cause: not confirmed. The uploads went through openapi-fetch, which wraps the FormData in a `Request` before React Native's fetch polyfill sends it; something on that path fails before the request leaves the phone. No upload had ever been checked on a phone before (the web app's worked).
+Status: fixed in code, to be checked on the phone (D186): on phones, uploads go through React Native's XMLHttpRequest directly (the usual way React Native sends files), and a failure writes Android's own error text to the phone's log.
+
 ## To check
 
 - **A dev-only "NAVIGATE … was not handled by any navigator" console error** (2026-11-11, Expo Go 58.0.5 on the owner's Pixel 8 Pro). It appeared once, when an `exp://…/--/discover` link was sent to an app still running a bundle from a dev server that had just been stopped. The app still opened on Today. Not reproduced on a cold start with the same link. Check in a development build: open a deep link (a notification, a reset email) while the app is starting.

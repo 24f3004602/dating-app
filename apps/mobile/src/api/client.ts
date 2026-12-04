@@ -1,5 +1,6 @@
 import type { components, paths } from "@datingapp/api-types";
 import createClient, { type Client } from "openapi-fetch";
+import { Platform } from "react-native";
 
 import { COOKIE_SESSIONS, cookieModeFor } from "@/auth/webSession";
 import { API_URL } from "@/config";
@@ -66,7 +67,13 @@ function documentVersions(value: unknown): DocumentVersions | null {
   return VERSION.test(terms) && VERSION.test(privacy) ? { terms, privacy } : null;
 }
 
-export type Api = Client<paths>;
+export type Api = Client<paths> & {
+  /**
+   * A multipart POST (D186): a photo, the blue tick's selfie, the check's stills. Resolves to the
+   * response's JSON, or throws an ApiError (a failure to send carries the phone's own error).
+   */
+  upload<T>(path: string, form: FormData): Promise<T>;
+};
 
 type Options = {
   getToken: () => string | null;
@@ -103,12 +110,81 @@ export function createApi({
       // returning it failed every call on Android (BUG-004).
     },
   });
-  return client;
+  // Phones send files through XMLHttpRequest itself (D186): through React Native's fetch polyfill
+  // (the Request openapi-fetch builds) every file upload from the Android app failed before leaving
+  // the phone, photos and the check's stills alike, with nothing to read but "Network request failed".
+  const nativeUploads = !fetchImpl && Platform.OS !== "web";
+  const upload = async <T,>(path: string, form: FormData): Promise<T> => {
+    const url = `${(baseUrl ?? API_URL).replace(/\/$/, "")}${path}`;
+    const headers: Record<string, string> = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const sent = nativeUploads
+      ? await xhrPost(url, headers, form)
+      : await fetchPost(fetchImpl ?? fetch, url, headers, form, cookies);
+    if (sent.status === 0) {
+      // The phone's own words, in its log (logcat, ReactNativeJS): an upload that can't be sent says why.
+      console.warn(`upload failed: ${sent.error ?? "unknown"}`);
+      throw new ApiError(0, "network_error", sent.error);
+    }
+    if (sent.status === 401 && (getToken() || hasSession?.())) onUnauthorized();
+    if (sent.status >= 400) throw problemError(sent.status, sent.retryAfter, sent.body);
+    return sent.body as T;
+  };
+  return Object.assign(client, { upload });
+}
+
+/** What came back from an upload; status 0 when it never got an answer (`error` says why). */
+type Posted = { status: number; body: unknown; retryAfter: string | null; error?: string };
+
+function parseJson(text: string): unknown {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** React Native's XMLHttpRequest, which sends a FormData's files from their addresses itself. */
+function xhrPost(url: string, headers: Record<string, string>, form: FormData): Promise<Posted> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.onload = () =>
+      resolve({ status: xhr.status, body: parseJson(xhr.responseText), retryAfter: xhr.getResponseHeader("retry-after") });
+    // On a failure React Native leaves the native error's own words where the response would be.
+    xhr.onerror = () =>
+      resolve({ status: 0, body: null, retryAfter: null, error: String(xhr.responseText || "the upload failed").slice(0, 200) });
+    xhr.ontimeout = () => resolve({ status: 0, body: null, retryAfter: null, error: "the upload timed out" });
+    xhr.send(form);
+  });
+}
+
+/** The browser's fetch (the web app) or a test's. */
+async function fetchPost(
+  fetchImpl: typeof fetch,
+  url: string,
+  headers: Record<string, string>,
+  form: FormData,
+  cookies: boolean,
+): Promise<Posted> {
+  try {
+    const request = new Request(url, { method: "POST", headers, body: form, ...(cookies ? { credentials: "include" as const } : {}) });
+    const response = await fetchImpl(request);
+    return { status: response.status, body: parseJson(await response.text()), retryAfter: response.headers.get("retry-after") };
+  } catch (err) {
+    return { status: 0, body: null, retryAfter: null, error: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 type Result<T> = { data?: T; error?: unknown; response: Response };
 
 function toApiError(response: Response, body: unknown): ApiError {
+  return problemError(response.status, response.headers.get("retry-after"), body);
+}
+
+function problemError(status: number, retryAfter: string | null, body: unknown): ApiError {
   const problem = (body ?? {}) as {
     code?: string;
     detail?: string;
@@ -119,8 +195,8 @@ function toApiError(response: Response, body: unknown): ApiError {
     ticket?: unknown;
     expires_at?: unknown;
   };
-  const retry = Number(response.headers.get("retry-after"));
-  return new ApiError(response.status, problem.code ?? "error", problem.detail, {
+  const retry = Number(retryAfter);
+  return new ApiError(status, problem.code ?? "error", problem.detail, {
     errors: problem.errors,
     problems: problem.problems,
     retryAfter: Number.isFinite(retry) && retry > 0 ? retry : null,

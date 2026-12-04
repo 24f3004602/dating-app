@@ -132,13 +132,7 @@ export function liveApi(api: Api): LiveApi {
         if ("uri" in still) form.append("frames", { uri: still.uri, name, type: "image/jpeg" } as unknown as Blob);
         else form.append("frames", still, name);
       });
-      return unwrap(
-        api.POST("/v1/calls/{call_id}/flag", {
-          ...path(id),
-          body: form as unknown as Schemas["FlagForm"],
-          bodySerializer: (b) => b as unknown as FormData,
-        }),
-      );
+      return api.upload<Schemas["FlagOut"]>(`/v1/calls/${encodeURIComponent(id)}/flag`, form); // D186
     },
   };
 }

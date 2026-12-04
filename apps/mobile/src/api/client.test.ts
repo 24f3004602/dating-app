@@ -147,3 +147,96 @@ test("APP-UPDATE-1: a code this version doesn't know but that asks for the newer
   expect(messageFor(new ApiError(409, "live_app_update"))).toBe(t.errors.live_app_update); // its own words first
   expect(messageFor(new ApiError(409, "app_updated_elsewhere"))).toBe(t.common.unknownError);
 });
+
+// --- Uploads on phones (D186) ------------------------------------------------------------------
+
+/** React Native's XMLHttpRequest, as far as uploads use it. */
+class FakeXhr {
+  static made: FakeXhr[] = [];
+  static answer: (xhr: FakeXhr) => void = () => undefined;
+  method = "";
+  url = "";
+  headers: Record<string, string> = {};
+  body: unknown = undefined;
+  status = 0;
+  responseText = "";
+  responseHeaders: Record<string, string> = {};
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+  constructor() {
+    FakeXhr.made.push(this);
+  }
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+  setRequestHeader(name: string, value: string) {
+    this.headers[name] = value;
+  }
+  getResponseHeader(name: string) {
+    return this.responseHeaders[name.toLowerCase()] ?? null;
+  }
+  send(body: unknown) {
+    this.body = body;
+    queueMicrotask(() => FakeXhr.answer(this));
+  }
+}
+
+const realXhr = globalThis.XMLHttpRequest;
+beforeEach(() => {
+  FakeXhr.made = [];
+  (globalThis as unknown as { XMLHttpRequest: unknown }).XMLHttpRequest = FakeXhr;
+});
+afterEach(() => {
+  globalThis.XMLHttpRequest = realXhr;
+});
+
+test("CLIENT-UPLOAD-1 (D186): on a phone a file goes through XMLHttpRequest itself, with the session's token", async () => {
+  FakeXhr.answer = (xhr) => {
+    xhr.status = 201;
+    xhr.responseText = JSON.stringify({ id: "p1" });
+    xhr.onload?.();
+  };
+  const api = createApi({ getToken: () => "tok123", onUnauthorized: jest.fn(), baseUrl: "https://api.test/", cookies: false });
+  const form = new FormData();
+  const out = await api.upload<{ id: string }>("/v1/me/photos", form);
+  expect(out).toEqual({ id: "p1" });
+  const [xhr] = FakeXhr.made;
+  expect([xhr?.method, xhr?.url]).toEqual(["POST", "https://api.test/v1/me/photos"]);
+  expect(xhr?.headers).toEqual({ Authorization: "Bearer tok123" }); // and no content type: the form sets its own
+  expect(xhr?.body).toBe(form);
+});
+
+test("CLIENT-UPLOAD-2 (D186): the server's problem comes back typed; a 401 with a session forgets it", async () => {
+  FakeXhr.answer = (xhr) => {
+    xhr.status = 422;
+    xhr.responseText = JSON.stringify({ status: 422, code: "unreadable_image" });
+    xhr.onload?.();
+  };
+  const onUnauthorized = jest.fn();
+  const api = createApi({ getToken: () => "tok", onUnauthorized, baseUrl: "https://api.test", cookies: false });
+  const refused = (await api.upload("/v1/me/photos", new FormData()).catch((e: unknown) => e)) as ApiError;
+  expect([refused.status, refused.code]).toEqual([422, "unreadable_image"]);
+  FakeXhr.answer = (xhr) => {
+    xhr.status = 401;
+    xhr.responseText = JSON.stringify({ status: 401, code: "unauthenticated" });
+    xhr.onload?.();
+  };
+  await api.upload("/v1/me/photos", new FormData()).catch(() => undefined);
+  expect(onUnauthorized).toHaveBeenCalledTimes(1);
+});
+
+test("CLIENT-UPLOAD-3 (D186): when it can't be sent, the phone's own words come back for the log", async () => {
+  FakeXhr.answer = (xhr) => {
+    xhr.responseText = "Could not retrieve file for uri file:///x.jpg";
+    xhr.onerror?.();
+  };
+  const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+  const api = createApi({ getToken: () => "tok", onUnauthorized: jest.fn(), baseUrl: "https://api.test", cookies: false });
+  const failed = (await api.upload("/v1/me/photos", new FormData()).catch((e: unknown) => e)) as ApiError;
+  expect(warn).toHaveBeenCalledWith("upload failed: Could not retrieve file for uri file:///x.jpg"); // in the phone's log
+  warn.mockRestore();
+  expect([failed.status, failed.code, failed.message]).toEqual([0, "network_error", "Could not retrieve file for uri file:///x.jpg"]);
+  expect(messageFor(failed)).toBe(t.common.networkError);
+});

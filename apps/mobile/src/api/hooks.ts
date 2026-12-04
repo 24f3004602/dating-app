@@ -106,13 +106,7 @@ export function useUploadPhoto() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (image: PickedImage) => {
-      const form = await asFormData(image);
-      return unwrap(
-        api.POST("/v1/me/photos", {
-          body: form as unknown as Schemas["PhotoUploadForm"],
-          bodySerializer: (b) => b as unknown as FormData,
-        }),
-      );
+      return api.upload<Schemas["PhotoOut"]>("/v1/me/photos", await asFormData(image)); // D186
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.photos });
@@ -142,13 +136,7 @@ export function useSendSelfie() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (image: PickedImage) => {
-      const form = await asFormData(image);
-      return unwrap(
-        api.POST("/v1/me/photo-check/selfie", {
-          body: form as unknown as Schemas["PhotoUploadForm"],
-          bodySerializer: (b) => b as unknown as FormData,
-        }),
-      );
+      return api.upload<Schemas["PhotoCheckOut"]>("/v1/me/photo-check/selfie", await asFormData(image)); // D186
     },
     onSuccess: (check) => qc.setQueryData(keys.photoCheck, check),
   });
