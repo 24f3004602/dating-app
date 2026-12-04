@@ -74,6 +74,8 @@ APP_MAX_WIDTH = 640
 NSFWJS_THRESHOLDS = [0.7, 0.8, 0.85, 0.9, 0.95]
 MARQO_THRESHOLDS = [0.5, 0.6, 0.7, 0.8, 0.9]
 MIN_SKIN = 0.1
+# D184: the app's rule now (checkRunner.ts); the evaluation reports it as "d184".
+D184_SURE, D184_CONFIRM, D184_AGREE, D184_SKIN = 0.95, 0.75, 0.5, 0.05
 
 
 # --- the weights ---------------------------------------------------------------------------------
@@ -521,6 +523,16 @@ def summarize(rows: list[dict]) -> dict:
                 c[f"both nsfwjs>={t1} marqo>={t2}"] = sum(
                     r["nsfwjs"] >= t1 and r["marqo"] >= t2 and r["skin"] >= MIN_SKIN for r in sel
                 )
+        # D184's rule (src/calls/checkRunner.ts): Marqo on the whole frame and its centre square, the higher
+        # counting; sure on its own at 0.95, or at 0.75 with nsfwjs agreeing at 0.5; 5% skin.
+        c["d184"] = sum(
+            r["skin"] >= D184_SKIN
+            and (
+                max(r["marqo"], r.get("marqoCentre", 0)) >= D184_SURE
+                or (max(r["marqo"], r.get("marqoCentre", 0)) >= D184_CONFIRM and r["nsfwjs"] >= D184_AGREE)
+            )
+            for r in sel
+        )
         crossing[variant] = c
     top = {
         "nsfwjs": sorted(rows, key=lambda r: -r["nsfwjs"])[:25],

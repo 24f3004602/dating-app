@@ -273,16 +273,16 @@ test("LIVE-APP-17: the phone's call sound starts with the camera and stops with 
 
 // --- Live's nudity check (stage 29c, D167) ---------------------------------------------------
 
-/** A model that answers each look with the next of these scores (a still only past the line). */
+/** A model that answers each look with the next of these scores (Marqo's; a still only past the line). */
 function model(scores: number[]) {
   const stills: Blob[] = [];
   const check = {
     ready: jest.fn(async () => undefined),
     look: jest.fn(async () => {
-      const score = scores.shift() ?? 0.01;
-      const still = score >= 0.85 ? new Blob([`still ${stills.length + 1}`], { type: "image/jpeg" }) : null;
+      const confirm = scores.shift() ?? 0.01;
+      const still = confirm >= 0.85 ? new Blob([`still ${stills.length + 1}`], { type: "image/jpeg" }) : null;
       if (still) stills.push(still);
-      return { score, skin: 0.4, confirm: score >= 0.85 ? 0.93 : null, still };
+      return { score: 0.6, skin: 0.4, confirm, still };
     }),
   };
   return { check, stills };

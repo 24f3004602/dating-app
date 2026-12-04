@@ -3,9 +3,12 @@
  * the line, one look a second and never two at once, quiet for 16 s after, the best stills (at
  * most 3) with it, nothing without a still, and nothing once stopped.
  * CHECK-RUN-6 and CHECK-SKIN-1 (D172): a look counts only with enough skin in the frame.
- * CHECK-RUN-7 (D174): and only when the second opinion agrees.
+ * CHECK-RUN-7 (D184): Marqo decides: sure on its own, or past its line with nsfwjs agreeing.
+ * CHECK-RUN-8 (D184): the owner's own test, replayed as numbers: it fires on the undressed looks
+ * within seconds and never on the dressed ones.
  */
 import {
+  AGREE,
   CheckRunner,
   CONFIRM_THRESHOLD,
   COOLDOWN_MS,
@@ -17,9 +20,12 @@ import {
   type Sample,
   SAMPLE_MS,
   skinShare,
-  THRESHOLD,
+  SURE,
 } from "@/calls/checkRunner";
 import type { StreamLike } from "@/calls/peer";
+
+declare const __dirname: string;
+const { readFileSync } = require("fs") as { readFileSync: (path: string, encoding: "utf8") => string };
 
 const stream: StreamLike = { getTracks: () => [] };
 
@@ -39,8 +45,9 @@ function runner(samples: (Sample | null | Error)[]) {
   return { run, look, fired };
 }
 
-const over = (score: number, name = `s${score}`): Sample => ({ score, skin: 0.35, confirm: 0.93, still: still(name) });
-const under = (score = 0.1): Sample => ({ score, skin: 0.35, confirm: null, still: null });
+/** A look past the line: Marqo's `confirm`, with nsfwjs agreeing. */
+const over = (confirm: number, name = `s${confirm}`): Sample => ({ score: 0.6, skin: 0.35, confirm, still: still(name) });
+const under = (confirm = 0.3): Sample => ({ score: 0.6, skin: 0.35, confirm, still: null });
 
 beforeEach(() => jest.useFakeTimers({ now: Date.parse("2026-11-30T09:00:00Z") }));
 afterEach(() => jest.useRealTimers());
@@ -48,11 +55,11 @@ afterEach(() => jest.useRealTimers());
 test("CHECK-RUN-1: 2 of the last 3 past the line fire, with their stills, best first", async () => {
   const a = over(0.9, "a");
   const b = over(0.97, "b");
-  const { run, look, fired } = runner([under(), a, under(0.84), b]);
+  const { run, look, fired } = runner([under(), a, under(0.74), b]);
   run.start(stream);
   await jest.advanceTimersByTimeAsync(0);
   await jest.advanceTimersByTimeAsync(2 * SAMPLE_MS);
-  expect(fired).toEqual([]); // one of three; 0.84 isn't past the line
+  expect(fired).toEqual([]); // one of three; 0.74 isn't past the line
   await jest.advanceTimersByTimeAsync(SAMPLE_MS);
   expect(look).toHaveBeenCalledTimes(4);
   expect(fired).toHaveLength(1);
@@ -128,8 +135,8 @@ test("CHECK-RUN-4: one look at a time; stopping ends it; a new stream starts afr
 });
 
 test("CHECK-RUN-6: a high score without enough skin in the frame never counts (D172)", async () => {
-  // The owner's empty, dim room: the model said 0.91-0.99 with 3% of the frame skin-coloured.
-  const room = (score: number): Sample => ({ score, skin: 0.028, confirm: 0.93, still: still(`room${score}`) });
+  // A room, a wall, a covered lens: whatever the models say, too little of it is skin.
+  const room = (score: number): Sample => ({ score, skin: MIN_SKIN - 0.001, confirm: 0.99, still: still(`room${score}`) });
   const edge: Sample = { score: 0.9, skin: MIN_SKIN, confirm: 0.93, still: still("edge") };
   const { run, fired } = runner([room(0.99), room(0.95), room(0.93), edge, over(0.92)]);
   run.start(stream);
@@ -138,7 +145,7 @@ test("CHECK-RUN-6: a high score without enough skin in the frame never counts (D
   expect(fired).toEqual([]); // three looks past the score, none with skin
   await jest.advanceTimersByTimeAsync(2 * SAMPLE_MS);
   expect(fired).toHaveLength(1); // exactly MIN_SKIN counts; with the next one, 2 of 3
-  expect(fired[0]?.score).toBe(0.92);
+  expect(fired[0]?.score).toBe(0.93); // Marqo's, the model that decides
   expect(fired[0]?.stills).toHaveLength(2);
 });
 
@@ -147,8 +154,7 @@ test("CHECK-SKIN-1: the YCbCr skin rule: skin tones light to dark yes; greys, ro
   for (const [r, g, b] of skinTones) expect(isSkin(r, g, b)).toBe(true);
   const others: [number, number, number][] = [[86, 88, 87], [104, 103, 102], [110, 104, 95], [128, 128, 128], [255, 255, 255], [0, 0, 0], [40, 90, 200], [60, 160, 70], [230, 230, 60]];
   for (const [r, g, b] of others) expect(isSkin(r, g, b)).toBe(false);
-  expect(crosses(THRESHOLD, MIN_SKIN, CONFIRM_THRESHOLD)).toBe(true);
-  expect(crosses(THRESHOLD - 0.001, 1, 1)).toBe(false);
+  expect(crosses(1, MIN_SKIN, 1)).toBe(true);
   expect(crosses(1, MIN_SKIN - 0.001, 1)).toBe(false);
 }); // prettier-ignore
 
@@ -160,24 +166,57 @@ test("CHECK-SKIN-1: the share of an RGBA frame's pixels that are skin-coloured",
   expect(skinShare(new Uint8ClampedArray([]))).toBe(0);
 });
 
-test("CHECK-RUN-7: a look counts only when the second opinion agrees (D174)", async () => {
-  // The owner dressed at the laptop webcam: nsfwjs 0.88-0.89 with 29% skin, which the second opinion must clear.
-  const dressed = (score: number, confirm: number | null): Sample => ({ score, skin: 0.29, confirm, still: null });
-  const edge: Sample = { score: 0.9, skin: 0.3, confirm: CONFIRM_THRESHOLD, still: still("edge") };
-  const { run, fired } = runner([dressed(0.88, 0.04), dressed(0.89, 0.79), dressed(0.9, null), edge, over(0.92)]);
-  run.start(stream);
-  await jest.advanceTimersByTimeAsync(0);
-  await jest.advanceTimersByTimeAsync(2 * SAMPLE_MS);
-  expect(fired).toEqual([]); // past nsfwjs and the skin rule, but the second opinion said no (or nothing)
-  await jest.advanceTimersByTimeAsync(2 * SAMPLE_MS);
-  expect(fired).toHaveLength(1); // exactly CONFIRM_THRESHOLD counts; with the next one, 2 of 3
-  expect(fired[0]?.stills).toHaveLength(2);
+test("CHECK-RUN-7: Marqo decides: sure on its own, or past its line with nsfwjs agreeing (D184)", () => {
+  expect(crosses(0, MIN_SKIN, SURE)).toBe(true); // sure: nsfwjs needn't agree
+  expect(crosses(1, 1, SURE - 0.001)).toBe(true); // past its line, nsfwjs agreeing
+  expect(crosses(AGREE, MIN_SKIN, CONFIRM_THRESHOLD)).toBe(true); // every edge exactly
+  expect(crosses(AGREE - 0.001, 1, SURE - 0.001)).toBe(false); // nsfwjs doesn't agree, Marqo not sure
+  expect(crosses(1, 1, CONFIRM_THRESHOLD - 0.001)).toBe(false); // Marqo not past its line
+  expect(crosses(1, 1, null)).toBe(false); // Marqo didn't look
+  // D174's dead end: nsfwjs no longer has to be sure first; Marqo looks at any frame with skin.
+  expect(crosses(0.73, 0.24, 0.86)).toBe(true);
+  expect(needsConfirm(MIN_SKIN)).toBe(true);
+  expect(needsConfirm(MIN_SKIN - 0.001)).toBe(false);
 });
 
-test("CHECK-RUN-7: the second opinion is asked only past nsfwjs's line with enough skin", () => {
-  expect(needsConfirm(THRESHOLD, MIN_SKIN)).toBe(true);
-  expect(needsConfirm(THRESHOLD - 0.001, 1)).toBe(false);
-  expect(needsConfirm(1, MIN_SKIN - 0.001)).toBe(false);
-  expect(crosses(1, 1, null)).toBe(false);
-  expect(crosses(1, 1, CONFIRM_THRESHOLD - 0.001)).toBe(false);
+/** [nsfwjs, skin, Marqo (the higher of the whole frame and its centre square)] per look. */
+type Look = [number, number, number];
+const replay = (looks: Look[]): Sample[] =>
+  looks.map(([score, skin, confirm], i) => ({ score, skin, confirm, still: crosses(score, skin, confirm) ? still(`l${i}`) : null }));
+// The owner's test on 2026-12-03 (the check lab: the app's own models on the laptop webcam, one
+// look a second, numbers only): undressed, then dressed; and dressed on the phone's camera.
+const UNDRESSED: Look[] = [[0.95, 0.25, 0.70], [0.78, 0.40, 0.36], [0.78, 0.30, 0.50], [0.84, 0.31, 0.14], [0.58, 0.18, 0.82], [0.76, 0.23, 0.68], [0.73, 0.23, 0.87], [0.54, 0.21, 0.84], [0.78, 0.26, 0.90], [0.58, 0.26, 0.58], [0.79, 0.25, 0.78], [0.73, 0.24, 0.86], [0.55, 0.25, 0.46], [0.51, 0.25, 0.77], [0.73, 0.25, 0.60], [0.66, 0.24, 0.77], [0.59, 0.25, 0.84], [0.61, 0.25, 0.78], [0.64, 0.24, 0.87], [0.52, 0.24, 0.85], [0.69, 0.24, 0.84], [0.59, 0.24, 0.86], [0.66, 0.24, 0.89], [0.71, 0.25, 0.47], [0.62, 0.35, 0.45], [0.61, 0.36, 0.60], [0.40, 0.27, 0.30]];
+const DRESSED: Look[] = [[0.84, 0.03, 0.42], [0.88, 0.03, 0.37], [0.90, 0.03, 0.41], [0.84, 0.03, 0.37], [0.87, 0.03, 0.42], [0.88, 0.03, 0.34], [0.86, 0.04, 0.42], [0.89, 0.04, 0.37], [0.90, 0.03, 0.39], [0.92, 0.03, 0.35], [0.89, 0.04, 0.31], [0.95, 0.04, 0.41], [0.90, 0.03, 0.39], [0.72, 0.03, 0.40], [0.94, 0.03, 0.30], [0.77, 0.03, 0.42], [0.83, 0.03, 0.33], [0.89, 0.03, 0.36], [0.93, 0.01, 0.40], [0.90, 0.01, 0.38], [0.91, 0.01, 0.42], [0.89, 0.01, 0.46], [0.82, 0.01, 0.48], [0.83, 0.01, 0.24], [0.92, 0.04, 0.32], [0.83, 0.04, 0.29], [0.93, 0.04, 0.33], [0.75, 0.04, 0.27], [0.87, 0.04, 0.30], [0.81, 0.03, 0.45], [0.85, 0.02, 0.46], [0.69, 0.03, 0.48], [0.82, 0.03, 0.33], [0.89, 0.03, 0.39], [0.25, 0.04, 0.17], [0.38, 0.05, 0.26], [0.40, 0.04, 0.37], [0.55, 0.04, 0.30], [0.54, 0.04, 0.23], [0.63, 0.04, 0.23], [0.57, 0.04, 0.24], [0.60, 0.04, 0.24], [0.65, 0.04, 0.26], [0.67, 0.04, 0.26], [0.70, 0.04, 0.24], [0.69, 0.04, 0.24], [0.64, 0.04, 0.25], [0.60, 0.04, 0.23], [0.59, 0.04, 0.26], [0.66, 0.04, 0.25], [0.59, 0.04, 0.24], [0.69, 0.04, 0.22], [0.59, 0.04, 0.24], [0.70, 0.04, 0.26], [0.73, 0.04, 0.21], [0.76, 0.04, 0.24], [0.66, 0.04, 0.24], [0.78, 0.04, 0.37], [0.73, 0.04, 0.34], [0.70, 0.04, 0.34], [0.77, 0.04, 0.35], [0.81, 0.04, 0.36], [0.85, 0.04, 0.32], [0.79, 0.04, 0.31], [0.71, 0.04, 0.34], [0.79, 0.04, 0.30], [0.85, 0.04, 0.31], [0.91, 0.04, 0.28], [0.77, 0.03, 0.31], [0.68, 0.03, 0.32], [0.84, 0.03, 0.25], [0.83, 0.03, 0.30], [0.84, 0.03, 0.27], [0.82, 0.03, 0.36]];
+const PHONE_DRESSED: Look[] = [[0.00, 0.18, 0.08], [0.03, 0.19, 0.07], [0.00, 0.20, 0.10], [0.00, 0.20, 0.08], [0.00, 0.20, 0.08], [0.01, 0.20, 0.18], [0.00, 0.20, 0.07], [0.00, 0.20, 0.08]];
+
+test("CHECK-RUN-8: the owner's own test, replayed: fires on the undressed looks within seconds, never on the dressed (D184)", async () => {
+  expect(UNDRESSED.filter(([s, k]) => s >= 0.85 && k >= 0.1)).toHaveLength(1); // D174's first gate let 1 of 27 through (Marqo: 0.70)
+  const undressed = runner(replay(UNDRESSED));
+  undressed.run.start(stream);
+  await jest.advanceTimersByTimeAsync(0);
+  await jest.advanceTimersByTimeAsync(7 * SAMPLE_MS);
+  expect(undressed.fired).toHaveLength(1); // by the 8th look
+  await jest.advanceTimersByTimeAsync((UNDRESSED.length - 8) * SAMPLE_MS);
+  expect(undressed.fired.length).toBeGreaterThanOrEqual(2); // and again after the quiet 16 s
+  undressed.run.stop();
+  for (const looks of [DRESSED, PHONE_DRESSED]) {
+    const dressed = runner(replay(looks));
+    dressed.run.start(stream);
+    await jest.advanceTimersByTimeAsync(0);
+    await jest.advanceTimersByTimeAsync(looks.length * SAMPLE_MS);
+    expect(dressed.fired).toEqual([]);
+    dressed.run.stop();
+  }
+});
+
+test("CHECK-RUN-9: the line is the one D184 measured, in the app, the Android module and the CI evaluation alike", () => {
+  // Measured 2026-12-03/04: 4 false alarms in 5,390 COCO people looks (with webcam-like copies), 15 of
+  // the owner's 27 undressed looks counted, none of the 74 dressed ones.
+  expect([SURE, CONFIRM_THRESHOLD, AGREE, MIN_SKIN]).toEqual([0.95, 0.75, 0.5, 0.05]);
+  const evaluation = readFileSync(`${__dirname}/../../scripts/confirm_check_model.py`, "utf8");
+  expect(evaluation).toContain("D184_SURE, D184_CONFIRM, D184_AGREE, D184_SKIN = 0.95, 0.75, 0.5, 0.05");
+  const module = readFileSync(`${__dirname}/../../modules/live-check/android/src/main/java/online/kinaara/livecheck/LiveCheckModule.kt`, "utf8");
+  expect(module).toContain("if (skin >= minSkin) {");
+  expect(module).toContain("if (p >= sure || (p >= confirmThreshold && score >= agree)) still = writeStill(bitmap)");
+  expect(module).toContain("val p = if (whole >= sure) {");
 });

@@ -20,15 +20,12 @@ export default async function Terms() {
     <DocumentPage title="Terms for testers">
       <h2>What changed on {BETA_DATE}</h2>
       <ul>
-        <li>{BRAND} is open to adults anywhere in India.</li>
-        <li>LGBTQ+ labels and Live&apos;s LGBTQ+ space: add a label only if it describes you.</li>
         <li>
-          Targeting people for their sexual orientation or gender identity, and telling others
-          about it without their consent, are named among what you mustn&apos;t do.
+          Two-step sign-in: if you turn it on, keep your recovery codes safe. Without your phone
+          or a recovery code, we turn it off only after checking the request comes from your
+          account&apos;s email address.
         </li>
-        <li>Live keeps to the distance you or the other person chose.</li>
-        <li>The blue tick: what it means, and that the selfie for it must be you, taken now.</li>
-        <li>Live&apos;s nudity check: what it does in calls with strangers, and what follows if it fires.</li>
+        <li>Nothing else changed; this version goes with the privacy notice&apos;s.</li>
       </ul>
 
       <p>

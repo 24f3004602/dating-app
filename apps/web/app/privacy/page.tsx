@@ -23,22 +23,14 @@ export default async function Privacy() {
       <h2>What changed on {BETA_DATE}</h2>
       <ul>
         <li>
-          {BRAND} is open across India: your area can be a town anywhere in India, picked from a
-          list, as well as an area in Delhi NCR.
+          Live&apos;s nudity check now catches nudity it missed in our own tests: a moment counts
+          when Marqo&apos;s model is sure, or when both its models find nudity likely, and it looks
+          at the middle of the picture as well as the whole. What it looks at, sends and keeps
+          hasn&apos;t changed.
         </li>
         <li>
-          You can add LGBTQ+ labels to your profile if you want to. They can say something
-          sensitive about you, so below we say exactly who sees them and what they&apos;re used for.
-        </li>
-        <li>Live has an LGBTQ+ space you can choose, and now keeps to the distance you chose.</li>
-        <li>Your introductions put people nearer to you first.</li>
-        <li>
-          You can ask for a blue tick: our team compares a selfie of you with your photos, and the
-          selfie is deleted once they&apos;ve decided.
-        </li>
-        <li>
-          In Live calls with strangers, the other person&apos;s app can check your video for
-          nudity. Below we say what it looks at, what it sends us and what we keep.
+          You can turn on two-step sign-in, a code from an authenticator app as well as your
+          password. Below we say what we keep for it.
         </li>
       </ul>
 
@@ -56,6 +48,11 @@ export default async function Privacy() {
           <strong>Your email and password</strong>, to sign you in and send you codes and notices
           about your account. We keep only a scrambled form (a hash) of your password, never the
           password itself.
+        </li>
+        <li>
+          <strong>Two-step sign-in, if you turn it on</strong>: the key your authenticator app uses
+          to make codes, kept encrypted, and your recovery codes, kept only in a scrambled form.
+          Turning it off deletes both; deleting your account deletes them too.
         </li>
         <li>
           <strong>Your date of birth</strong>, to check you are 18 or over. Others see your age,
@@ -171,7 +168,8 @@ export default async function Privacy() {
           <strong>The nudity check</strong>: in calls with strangers, never between matches, the
           other person&apos;s app looks at your video for nudity about once a second, with two
           open-source models on their own device (nsfwjs&apos;s and Marqo&apos;s): a moment counts
-          only when both agree and enough of the picture is skin. The web app and the latest
+          when Marqo&apos;s model is sure it shows nudity, or when both find nudity likely, and only
+          if some of the picture is skin. The web app and the latest
           Android app do this; older versions of the Android app don&apos;t. Nothing it looks at
           leaves their device unless it fires. When it
           fires, it covers your video for them and sends us its score with up to 3 still frames from

@@ -7,11 +7,12 @@
  * A look draws the other person's video (through a video element of its own, off screen) at most
  * 640 pixels wide, and classifies it as nsfwjs 4.4 does: pixels / 255, bilinear to 224 x 224 with
  * corners aligned, five classes (drawing, hentai, neutral, porn, sexy). The score is porn and
- * hentai together; the same frame's share of skin-coloured pixels goes with it (D172). When both
- * say yes, the same frame goes to the second opinion (confirm.web.ts, D174), whose weights load the
- * first time they're needed. Only a look that crosses the line keeps its frame, as a JPEG.
+ * hentai together; the same frame's share of skin-coloured pixels goes with it (D172). A frame with
+ * enough skin goes to Marqo's model (confirm.web.ts, D174), whole and as its centre square, and
+ * the higher NSFW probability counts (D184); its weights load the first time they're needed. Only
+ * a look that crosses the line (checkRunner.ts) keeps its frame, as a JPEG.
  */
-import { type CheckModel, crosses, needsConfirm, type Sample, skinShare } from "@/calls/checkRunner";
+import { type CheckModel, crosses, needsConfirm, type Sample, skinShare, SURE } from "@/calls/checkRunner";
 import {
   CONFIRM_SIZE,
   type ConfirmWeights,
@@ -49,6 +50,14 @@ export function scoreOf(probabilities: ArrayLike<number>): number {
   return Math.min(1, (probabilities[PORN] ?? 0) + (probabilities[HENTAI] ?? 0));
 }
 
+/**
+ * Marqo's answer for a frame (D184): the whole frame's, unless it isn't sure, when the centre square
+ * (the shape the model was trained on) gets a look too and the higher counts.
+ */
+export async function bothViews(whole: number, centre: () => Promise<number>): Promise<number> {
+  return whole >= SURE ? whole : Math.max(whole, await centre());
+}
+
 let script: Promise<Tf> | null = null;
 
 /** TensorFlow.js, added to the page once (a failed load can be tried again). */
@@ -83,6 +92,7 @@ class WebCheck implements CheckModel {
   private confirming: Promise<ConfirmWeights> | null = null;
   private video: HTMLVideoElement | null = null;
   private canvas: HTMLCanvasElement | null = null;
+  private square: HTMLCanvasElement | null = null;
 
   ready(): Promise<void> {
     return this.loaded().then(() => undefined);
@@ -169,16 +179,33 @@ class WebCheck implements CheckModel {
     out.dispose();
     const score = scoreOf(probabilities);
     let confirm: number | null = null;
-    if (needsConfirm(score, skin)) {
+    if (needsConfirm(skin)) {
       const weights = await this.confirmWeights(tf);
-      const pixels = tf.browser.fromPixels(canvas);
-      const second = confirmProbabilities(tf, weights, pixels);
-      pixels.dispose();
-      const values = await second.data();
-      second.dispose();
-      confirm = values[NSFW] ?? null;
+      const whole = await this.nsfwOf(tf, weights, canvas);
+      confirm = await bothViews(whole, () => this.nsfwOf(tf, weights, this.centre(canvas)));
     }
     return { score, skin, confirm, still: crosses(score, skin, confirm) ? await toJpeg(canvas) : null };
+  }
+
+  /** Marqo's NSFW probability for a frame (resized to 384 x 384 in confirm.web.ts). */
+  private async nsfwOf(tf: Tf, weights: ConfirmWeights, source: HTMLCanvasElement): Promise<number> {
+    const pixels = tf.browser.fromPixels(source);
+    const out = confirmProbabilities(tf, weights, pixels);
+    pixels.dispose();
+    const values = await out.data();
+    out.dispose();
+    return values[NSFW] ?? 0;
+  }
+
+  /** The frame's centre square: the shape Marqo's model was trained on (D184). */
+  private centre(canvas: HTMLCanvasElement): HTMLCanvasElement {
+    const side = Math.min(canvas.width, canvas.height);
+    const square = (this.square ??= document.createElement("canvas"));
+    square.width = side;
+    square.height = side;
+    const context = square.getContext("2d");
+    context?.drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, side, side);
+    return square;
   }
 }
 

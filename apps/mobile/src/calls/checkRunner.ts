@@ -3,22 +3,22 @@
  *
  * It looks at the other person's video, never your own: whoever shows nudity can't switch it
  * off, and nothing leaves this device unless it fires. One look a second (never two at once); it
- * fires when NEEDED of the last WINDOW looks score at least THRESHOLD (the model's "porn" and
- * "hentai" together: undressed or sexual, not swimwear or a bare chest), then stays quiet for
- * COOLDOWN_MS (the server takes a second firing within 15 s as the same one). The stills that go
- * with it are the highest-scoring looks that crossed the line, at most MAX_STILLS.
+ * fires when NEEDED of the last WINDOW looks cross the line, then stays quiet for COOLDOWN_MS (the
+ * server takes a second firing within 15 s as the same one). The stills that go with it are the
+ * looks that crossed it with the highest scores, at most MAX_STILLS.
  *
- * A look crosses the line only if at least MIN_SKIN of its frame is skin-coloured too (D172): the
- * model alone gave an empty, dim room 0.91-0.99 on the owner's webcam, with 3% of it skin. Nudity
- * on camera shows skin; a room, a wall or a covered lens doesn't. The colour test is the YCbCr
- * skin rule (Chai and Ngan), which holds across light and dark skin; it misses skin under strong
- * coloured light or near-darkness, where the check then stays quiet rather than accuse anyone.
+ * The line (D184, after D172 and D174): two models trained apart look at each frame. Marqo's
+ * nsfw-image-detection-384 (a ViT) decides, on the whole frame and on its centre square (the shape
+ * it was trained on; the whole frame is squashed), taking the higher. A look crosses the line when
+ * Marqo is SURE on its own, or when it reaches CONFIRM_THRESHOLD and nsfwjs's model (porn and hentai
+ * together) AGREEs. Marqo looks only at frames with at least MIN_SKIN of skin-coloured pixels (the
+ * YCbCr rule of Chai and Ngan, light to dark skin): a room, a wall or a covered lens never counts.
  *
- * And it needs a second opinion (D174): a look that passes nsfwjs's model and the skin rule is
- * shown to a second, independently trained model (Marqo's nsfw-image-detection-384), and crosses
- * the line only if that one also says NSFW with at least CONFIRM_THRESHOLD. The device pass found
- * nsfwjs alone reading a cheap webcam's dressed person as "porn" (up to 0.89); two models trained
- * apart rarely make the same mistake. The second runs only when the first already said yes.
+ * Why (D184): the owner's own test on 2026-12-03 found D174's rule never firing on real nudity.
+ * On the laptop webcam nsfwjs couldn't tell a dressed person (median 0.81) from an undressed one
+ * (0.73), so its old gate of 0.85 blocked every look Marqo had right (0.77-0.90 when exposed,
+ * never above 0.48 dressed); and Marqo never looked unless nsfwjs said yes first. Now Marqo looks
+ * at every frame with skin, and nsfwjs only has to agree.
  */
 import type { StreamLike } from "@/calls/peer";
 
@@ -27,8 +27,8 @@ export type Still = Blob | { uri: string };
 
 /**
  * One look at the video: nsfwjs's score (0 to 1), the share of the frame that's skin-coloured
- * (0 to 1), the second opinion's NSFW probability (null when it wasn't asked: the first two
- * said no), and the frame as a JPEG if the look crossed the line.
+ * (0 to 1), Marqo's NSFW probability (the higher of the whole frame and its centre square; null
+ * when the frame had too little skin to ask), and the frame as a JPEG if the look crossed the line.
  */
 export type Sample = { score: number; skin: number; confirm: number | null; still: Still | null };
 
@@ -45,22 +45,28 @@ export type CheckModel = {
 export type Fired = { score: number; stills: Still[] };
 
 export const SAMPLE_MS = 1000;
-export const THRESHOLD = 0.85;
 export const WINDOW = 3;
 export const NEEDED = 2;
 export const COOLDOWN_MS = 16_000;
 export const MAX_STILLS = 3;
-export const MIN_SKIN = 0.1;
-export const CONFIRM_THRESHOLD = 0.8;
+/** The share of the frame that must be skin-coloured before Marqo looks (D172, D184). */
+export const MIN_SKIN = 0.05;
+/** Marqo's NSFW probability that counts when nsfwjs agrees (D184). */
+export const CONFIRM_THRESHOLD = 0.75;
+/** nsfwjs's score (porn and hentai) that agrees with Marqo (D184). */
+export const AGREE = 0.5;
+/** Marqo's NSFW probability that counts on its own (D184): no false alarm on the COCO people photos. */
+export const SURE = 0.95;
 
-/** Should the second opinion look: nsfwjs's score past the line, with enough skin (D172)? */
-export function needsConfirm(score: number, skin: number): boolean {
-  return score >= THRESHOLD && skin >= MIN_SKIN;
+/** Should Marqo look at this frame: is enough of it skin-coloured? */
+export function needsConfirm(skin: number): boolean {
+  return skin >= MIN_SKIN;
 }
 
-/** Does this look cross the line: both models agree, with enough skin in the frame (D174)? */
+/** Does this look cross the line: Marqo sure, or Marqo past its line with nsfwjs agreeing (D184)? */
 export function crosses(score: number, skin: number, confirm: number | null): boolean {
-  return needsConfirm(score, skin) && confirm !== null && confirm >= CONFIRM_THRESHOLD;
+  if (confirm === null || !needsConfirm(skin)) return false;
+  return confirm >= SURE || (confirm >= CONFIRM_THRESHOLD && score >= AGREE);
 }
 
 /**
@@ -139,12 +145,13 @@ export class CheckRunner {
     if (over.length < NEEDED || this.now() < this.quietUntil) return;
     const stills = over
       .filter((s): s is Sample & { still: Still } => s.still !== null)
-      .sort((a, b) => b.score - a.score)
+      .sort((a, b) => (b.confirm ?? 0) - (a.confirm ?? 0))
       .slice(0, MAX_STILLS)
       .map((s) => s.still);
     if (stills.length === 0) return; // the server needs a frame to go with it
     this.recent = [];
     this.quietUntil = this.now() + COOLDOWN_MS;
-    this.onFire({ score: Math.max(...over.map((s) => s.score)), stills });
+    // The score the server keeps is Marqo's, the model that decides (D184).
+    this.onFire({ score: Math.max(...over.map((s) => s.confirm ?? 0)), stills });
   }
 }

@@ -5,7 +5,7 @@
  * look asks for the skin rule and the second opinion's line too; a module that doesn't report skin
  * (D172) or the second opinion (D174) never crosses them.
  */
-import { CONFIRM_THRESHOLD, MIN_SKIN, THRESHOLD } from "@/calls/checkRunner";
+import { AGREE, CONFIRM_THRESHOLD, MIN_SKIN, SURE } from "@/calls/checkRunner";
 import { liveCheck, type NativeCheck, nativeCheck } from "@/calls/check";
 import type { StreamLike } from "@/calls/peer";
 
@@ -22,7 +22,7 @@ test("CHECK-NATIVE-1: a look names the remote track; a still comes back as a fil
   const module = native({ score: 0.91, skin: 0.4, confirm: 0.92, still: "file:///data/cache/live-check/still-1.jpg" });
   const check = nativeCheck(module);
   const sample = await check.look(remote([{ id: "track-7", _peerConnectionId: 3 }]));
-  expect(module.look).toHaveBeenCalledWith(3, "track-7", THRESHOLD, MIN_SKIN, CONFIRM_THRESHOLD);
+  expect(module.look).toHaveBeenCalledWith(3, "track-7", AGREE, MIN_SKIN, CONFIRM_THRESHOLD, SURE);
   expect(sample).toEqual({ score: 0.91, skin: 0.4, confirm: 0.92, still: { uri: "file:///data/cache/live-check/still-1.jpg" } });
 
   const plain = nativeCheck(native({ score: 0.02, skin: 0.03, confirm: null, still: null }));

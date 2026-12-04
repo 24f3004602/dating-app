@@ -113,3 +113,13 @@ test("PRIV-DOC-5: the notice names every LGBTQ+ label the API accepts, and its l
   const app = /export const IDENTITIES = (\[[^\]]*\]) as const;/.exec(read("apps/mobile/src/validation/schemas.ts"));
   assert.deepEqual(JSON.parse(app[1]), labels);
 });
+
+test("PRIV-DOC-6 (D184): the notice describes the nudity check's rule as the app has it", () => {
+  const notice = readFileSync(new URL("../app/privacy/page.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const rule = readFileSync(new URL("../../mobile/src/calls/checkRunner.ts", import.meta.url), "utf8");
+  // Two ways a moment counts: Marqo sure on its own, or both models finding it likely; and some skin.
+  assert.match(rule, /return confirm >= SURE \|\| \(confirm >= CONFIRM_THRESHOLD && score >= AGREE\);/);
+  assert.match(rule, /if \(confirm === null \|\| !needsConfirm\(skin\)\) return false;/);
+  assert.match(notice, /a moment counts when Marqo&apos;s model is sure it shows nudity, or when both find nudity likely, and only if some of the picture is skin/);
+  assert.doesNotMatch(notice, /only when both agree/);
+});

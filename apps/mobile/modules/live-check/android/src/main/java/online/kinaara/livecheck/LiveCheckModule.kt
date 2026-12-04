@@ -33,13 +33,14 @@ import kotlin.math.roundToInt
  * a hardware decoder can't deliver a frame while another is held. A look classifies the whole
  * frame at 224 x 224, upright, as the web app does (pixels / 255; five classes: drawing, hentai,
  * neutral, porn, sexy) and returns porn and hentai together, with the share of the frame that's
- * skin-coloured (D172: the YCbCr rule, as src/calls/checkRunner.ts has it). A look past the
- * threshold with enough skin goes to the second opinion (D174): Marqo's nsfw-image-detection-384
- * (Apache-2.0, a ViT-tiny, converted by the check-confirm workflow), on the frame upright and
- * scaled to 384 x 384 (bilinear, -1 to 1), loaded the first time it's needed. Only a look the
- * second also calls NSFW keeps the frame, at most 640 pixels on its long side, as a JPEG in the
- * app's cache for the server's stills; stills older than two minutes are deleted with each new
- * one, at stop() and at ready().
+ * skin-coloured (D172: the YCbCr rule, as src/calls/checkRunner.ts has it). A frame with enough
+ * skin goes to Marqo's nsfw-image-detection-384 (D174; Apache-2.0, a ViT-tiny, converted by the
+ * check-confirm workflow), upright and scaled to 384 x 384 (bilinear, -1 to 1), whole and as its
+ * centre square, the higher NSFW probability counting (D184); loaded the first time it's needed.
+ * A look crosses the line as src/calls/checkRunner.ts says (Marqo sure on its own, or past its
+ * line with nsfwjs agreeing); only then is the frame kept, at most 640 pixels on its long side,
+ * as a JPEG in the app's cache for the server's stills; stills older than two minutes are deleted
+ * with each new one, at stop() and at ready().
  */
 class LiveCheckModule : Module() {
   private var interpreter: Interpreter? = null
@@ -61,8 +62,8 @@ class LiveCheckModule : Module() {
     // async functions share that queue's single thread.
     AsyncFunction("ready") Coroutine { -> withContext(Dispatchers.IO) { ready() } }
 
-    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, threshold: Double, minSkin: Double, confirmThreshold: Double ->
-      withContext(Dispatchers.IO) { look(pcId, trackId, threshold, minSkin, confirmThreshold) }
+    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, agree: Double, minSkin: Double, confirmThreshold: Double, sure: Double ->
+      withContext(Dispatchers.IO) { look(pcId, trackId, agree, minSkin, confirmThreshold, sure) }
     }
 
     AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
@@ -141,13 +142,20 @@ class LiveCheckModule : Module() {
     return confirmOutput[0][CONFIRM_NSFW].toDouble()
   }
 
+  /** The upright frame's centre square (the caller recycles it): the shape Marqo was trained on. */
+  private fun centreOf(upright: Bitmap): Bitmap {
+    val side = min(upright.width, upright.height)
+    return Bitmap.createBitmap(upright, (upright.width - side) / 2, (upright.height - side) / 2, side, side)
+  }
+
   @Synchronized
   private fun look(
     pcId: Int,
     trackId: String,
-    threshold: Double,
+    agree: Double,
     minSkin: Double,
     confirmThreshold: Double,
+    sure: Double,
   ): Map<String, Any?>? {
     ready()
     val model = interpreter ?: return null
@@ -160,13 +168,23 @@ class LiveCheckModule : Module() {
       val score = min(1f, probabilities[PORN] + probabilities[HENTAI]).toDouble()
       var confirm: Double? = null
       var still: String? = null
-      if (score >= threshold && skin >= minSkin) {
+      if (skin >= minSkin) {
         val second = confirmReady()
         val bitmap = upright(grab.big!!, grab.rotation)
         try {
-          val p = confirmOf(second, bitmap)
+          val whole = confirmOf(second, bitmap)
+          val p = if (whole >= sure) {
+            whole
+          } else {
+            val square = centreOf(bitmap)
+            try {
+              max(whole, confirmOf(second, square))
+            } finally {
+              if (square !== bitmap) square.recycle()
+            }
+          }
           confirm = p
-          if (p >= confirmThreshold) still = writeStill(bitmap)
+          if (p >= sure || (p >= confirmThreshold && score >= agree)) still = writeStill(bitmap)
         } finally {
           bitmap.recycle()
         }

@@ -10,7 +10,7 @@
  */
 import { requireOptionalNativeModule } from "expo";
 
-import { type CheckModel, CONFIRM_THRESHOLD, MIN_SKIN, type Sample, THRESHOLD } from "@/calls/checkRunner";
+import { AGREE, type CheckModel, CONFIRM_THRESHOLD, MIN_SKIN, type Sample, SURE } from "@/calls/checkRunner";
 import type { StreamLike } from "@/calls/peer";
 
 /** modules/live-check/android/.../LiveCheckModule.kt */
@@ -19,9 +19,10 @@ export type NativeCheck = {
   look(
     pcId: number,
     trackId: string,
-    threshold: number,
+    agree: number,
     minSkin: number,
     confirmThreshold: number,
+    sure: number,
   ): Promise<{ score: number; skin?: number; confirm?: number | null; still: string | null } | null>;
   stop(): Promise<void>;
 };
@@ -36,7 +37,7 @@ export function nativeCheck(native: NativeCheck): CheckModel {
     async look(stream: StreamLike): Promise<Sample | null> {
       const track = (stream as unknown as RemoteStream).getVideoTracks?.()[0];
       if (!track || track._peerConnectionId === undefined) return null;
-      const seen = await native.look(track._peerConnectionId, track.id, THRESHOLD, MIN_SKIN, CONFIRM_THRESHOLD);
+      const seen = await native.look(track._peerConnectionId, track.id, AGREE, MIN_SKIN, CONFIRM_THRESHOLD, SURE);
       if (!seen) return null;
       const skin = typeof seen.skin === "number" ? seen.skin : 0;
       const confirm = typeof seen.confirm === "number" ? seen.confirm : null;
