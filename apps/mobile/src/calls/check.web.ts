@@ -12,7 +12,7 @@
  * the higher NSFW probability counts (D184); its weights load the first time they're needed. Only
  * a look that crosses the line (checkRunner.ts) keeps its frame, as a JPEG.
  */
-import { type CheckModel, crosses, needsConfirm, type Sample, skinShare, SURE } from "@/calls/checkRunner";
+import { type CheckModel, keeps, needsConfirm, type Sample, skinShare, SURE } from "@/calls/checkRunner";
 import {
   CONFIRM_SIZE,
   type ConfirmWeights,
@@ -184,7 +184,7 @@ class WebCheck implements CheckModel {
       const whole = await this.nsfwOf(tf, weights, canvas);
       confirm = await bothViews(whole, () => this.nsfwOf(tf, weights, this.centre(canvas)));
     }
-    return { score, skin, confirm, still: crosses(score, skin, confirm) ? await toJpeg(canvas) : null };
+    return { score, skin, confirm, still: keeps(skin, confirm) ? await toJpeg(canvas) : null };
   }
 
   /** Marqo's NSFW probability for a frame (resized to 384 x 384 in confirm.web.ts). */

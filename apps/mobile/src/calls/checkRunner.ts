@@ -3,16 +3,22 @@
  *
  * It looks at the other person's video, never your own: whoever shows nudity can't switch it
  * off, and nothing leaves this device unless it fires. One look a second (never two at once); it
- * fires when NEEDED of the last WINDOW looks cross the line, then stays quiet for COOLDOWN_MS (the
- * server takes a second firing within 15 s as the same one). The stills that go with it are the
- * looks that crossed it with the highest scores, at most MAX_STILLS.
+ * judges the last WINDOW looks together, then stays quiet for COOLDOWN_MS after firing (the server
+ * takes a second firing within 15 s as the same one). The stills that go with it are the window's
+ * looks Marqo rated highest, at most MAX_STILLS.
  *
- * The line (D184, after D172 and D174): two models trained apart look at each frame. Marqo's
+ * The line (D184, D185; after D172 and D174): two models trained apart look at each frame. Marqo's
  * nsfw-image-detection-384 (a ViT) decides, on the whole frame and on its centre square (the shape
- * it was trained on; the whole frame is squashed), taking the higher. A look crosses the line when
- * Marqo is SURE on its own, or when it reaches CONFIRM_THRESHOLD and nsfwjs's model (porn and hentai
- * together) AGREEs. Marqo looks only at frames with at least MIN_SKIN of skin-coloured pixels (the
- * YCbCr rule of Chai and Ngan, light to dark skin): a room, a wall or a covered lens never counts.
+ * it was trained on; the whole frame is squashed), taking the higher. It fires when, over the last
+ * WINDOW looks, Marqo's average reaches CONFIRM_THRESHOLD and nsfwjs's model (porn and hentai
+ * together) AGREEs on at least one of them; or when NEEDED of them have Marqo SURE. Marqo looks only
+ * at frames with at least MIN_SKIN of skin-coloured pixels (the YCbCr rule of Chai and Ngan, light
+ * to dark skin): a room, a wall or a covered lens never counts.
+ *
+ * Why the window (D185): in the owner's real call (2026-12-04, the phone's check on the laptop
+ * webcam), Marqo said 0.72-0.86 on every undressed look but nsfwjs swung 0.35-0.66 from frame to
+ * frame, so "both past their lines on the same frame, twice in three looks" never happened.
+ * Judging three looks together fires three seconds in, and changes nothing for a still picture.
  *
  * Why (D184): the owner's own test on 2026-12-03 found D174's rule never firing on real nudity.
  * On the laptop webcam nsfwjs couldn't tell a dressed person (median 0.81) from an undressed one
@@ -63,10 +69,27 @@ export function needsConfirm(skin: number): boolean {
   return skin >= MIN_SKIN;
 }
 
-/** Does this look cross the line: Marqo sure, or Marqo past its line with nsfwjs agreeing (D184)? */
-export function crosses(score: number, skin: number, confirm: number | null): boolean {
-  if (confirm === null || !needsConfirm(skin)) return false;
-  return confirm >= SURE || (confirm >= CONFIRM_THRESHOLD && score >= AGREE);
+/** Marqo's answer for a look, 0 where it didn't look (too little skin). */
+function marqo(s: Sample): number {
+  return s.confirm !== null && needsConfirm(s.skin) ? s.confirm : 0;
+}
+
+/** Is this look's frame worth keeping as a still: Marqo past its line? Only a firing sends it. */
+export function keeps(skin: number, confirm: number | null): boolean {
+  return confirm !== null && needsConfirm(skin) && confirm >= CONFIRM_THRESHOLD;
+}
+
+/**
+ * Do these looks (the last WINDOW, oldest first) fire (D185)? Marqo's average over a full window
+ * reaches CONFIRM_THRESHOLD with nsfwjs agreeing on at least one look with skin; or NEEDED of them
+ * have Marqo SURE.
+ */
+export function fires(looks: readonly Sample[]): boolean {
+  const sure = looks.filter((s) => marqo(s) >= SURE).length >= NEEDED;
+  if (sure) return true;
+  if (looks.length < WINDOW) return false;
+  const average = looks.reduce((sum, s) => sum + marqo(s), 0) / looks.length;
+  return average >= CONFIRM_THRESHOLD && looks.some((s) => needsConfirm(s.skin) && s.score >= AGREE);
 }
 
 /**
@@ -141,17 +164,15 @@ export class CheckRunner {
 
   private consider(sample: Sample): void {
     this.recent = [...this.recent, sample].slice(-WINDOW);
-    const over = this.recent.filter((s) => crosses(s.score, s.skin, s.confirm));
-    if (over.length < NEEDED || this.now() < this.quietUntil) return;
-    const stills = over
+    if (!fires(this.recent) || this.now() < this.quietUntil) return;
+    const kept = this.recent
       .filter((s): s is Sample & { still: Still } => s.still !== null)
-      .sort((a, b) => (b.confirm ?? 0) - (a.confirm ?? 0))
-      .slice(0, MAX_STILLS)
-      .map((s) => s.still);
-    if (stills.length === 0) return; // the server needs a frame to go with it
+      .sort((a, b) => marqo(b) - marqo(a))
+      .slice(0, MAX_STILLS);
+    if (kept.length === 0) return; // the server needs a frame to go with it
     this.recent = [];
     this.quietUntil = this.now() + COOLDOWN_MS;
     // The score the server keeps is Marqo's, the model that decides (D184).
-    this.onFire({ score: Math.max(...over.map((s) => s.confirm ?? 0)), stills });
+    this.onFire({ score: marqo(kept[0]!), stills: kept.map((s) => s.still) });
   }
 }

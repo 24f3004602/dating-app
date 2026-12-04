@@ -38,10 +38,10 @@ import kotlin.math.roundToInt
  * skin goes to Marqo's nsfw-image-detection-384 (D174; Apache-2.0, a ViT-tiny, converted by the
  * check-confirm workflow), upright and scaled to 384 x 384 (bilinear, -1 to 1), whole and as its
  * centre square, the higher NSFW probability counting (D184); loaded the first time it's needed.
- * A look crosses the line as src/calls/checkRunner.ts says (Marqo sure on its own, or past its
- * line with nsfwjs agreeing); only then is the frame kept, at most 640 pixels on its long side,
- * as a JPEG in the app's cache for the server's stills; stills older than two minutes are deleted
- * with each new one, at stop() and at ready().
+ * A look Marqo puts past its line keeps its frame (src/calls/checkRunner.ts decides from the last
+ * three looks whether to fire, D185), at most 640 pixels on its long side, as a JPEG in the app's
+ * cache for the server's stills; stills older than two minutes are deleted with each new one, at
+ * stop() and at ready().
  */
 class LiveCheckModule : Module() {
   private var interpreter: Interpreter? = null
@@ -63,8 +63,8 @@ class LiveCheckModule : Module() {
     // async functions share that queue's single thread.
     AsyncFunction("ready") Coroutine { -> withContext(Dispatchers.IO) { ready() } }
 
-    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, agree: Double, minSkin: Double, confirmThreshold: Double, sure: Double ->
-      withContext(Dispatchers.IO) { look(pcId, trackId, agree, minSkin, confirmThreshold, sure) }
+    AsyncFunction("look") Coroutine { pcId: Int, trackId: String, minSkin: Double, confirmThreshold: Double, sure: Double ->
+      withContext(Dispatchers.IO) { look(pcId, trackId, minSkin, confirmThreshold, sure) }
     }
 
     AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
@@ -153,7 +153,6 @@ class LiveCheckModule : Module() {
   private fun look(
     pcId: Int,
     trackId: String,
-    agree: Double,
     minSkin: Double,
     confirmThreshold: Double,
     sure: Double,
@@ -185,14 +184,14 @@ class LiveCheckModule : Module() {
             }
           }
           confirm = p
-          if (p >= sure || (p >= confirmThreshold && score >= agree)) still = writeStill(bitmap)
+          if (p >= confirmThreshold) still = writeStill(bitmap)
         } finally {
           bitmap.recycle()
         }
       }
       // One line a look, numbers only (never a picture), for device passes over adb (D184): logcat
       // stays on the phone, and other apps can't read it.
-      Log.i(TAG, "look score=%.3f skin=%.3f confirm=%s crossed=%b".format(score, skin, confirm?.let { "%.3f".format(it) } ?: "-", still != null))
+      Log.i(TAG, "look score=%.3f skin=%.3f confirm=%s kept=%b".format(score, skin, confirm?.let { "%.3f".format(it) } ?: "-", still != null))
       return mapOf("score" to score, "skin" to skin, "confirm" to confirm, "still" to still)
     } finally {
       grab.release()

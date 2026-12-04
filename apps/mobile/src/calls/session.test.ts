@@ -304,7 +304,7 @@ async function live(over: Partial<CallOut>, scores: number[], api: Partial<LiveA
 }
 
 test("LIVE-CHECK-APP-1: in a call with a stranger the device looks; 2 of 3 past the line cover their video and tell the server", async () => {
-  const { session, api, check, stills } = await live({}, [0.2, 0.9, 0.97]);
+  const { session, api, check, stills } = await live({}, [0.6, 0.9, 0.97]);
   expect(check.ready).toHaveBeenCalled(); // warmed up while waiting
   expect(session.getState().phase).toBe("live");
   expect(check.look).toHaveBeenCalledTimes(1); // at once
@@ -346,7 +346,7 @@ test("LIVE-CHECK-APP-3: never in a call between matches; a lost answer is sent a
     .fn()
     .mockRejectedValueOnce(new ApiError(0, "network_error"))
     .mockResolvedValue({ outcome: "warned", call: call({ state: "live" }) });
-  const retried = await live({}, [0.9, 0.9], { flag: flaky });
+  const retried = await live({}, [0.96, 0.96], { flag: flaky });
   await flush(1000);
   expect(flaky).toHaveBeenCalledTimes(1);
   expect(retried.session.getState().checkCovered).toBe(true); // covered at once, whatever the network
