@@ -24,6 +24,8 @@ export type NativeCheck = {
     sure: number,
   ): Promise<{ score: number; skin?: number; confirm?: number | null; still: string | null } | null>;
   stop(): Promise<void>;
+  /** From APK 0.1.30 (D185): a line in the phone's log (logcat, LiveCheck). */
+  note?(line: string): void;
 };
 
 /** The parts of react-native-webrtc's remote track the module needs. */
@@ -43,6 +45,7 @@ export function nativeCheck(native: NativeCheck): CheckModel {
       return { score: seen.score, skin, confirm, still: seen.still ? { uri: seen.still } : null };
     },
     release: () => void native.stop().catch(() => undefined),
+    note: (line) => native.note?.(line),
   };
 }
 

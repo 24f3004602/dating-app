@@ -114,11 +114,14 @@ export class LiveSession {
   private skew = 0;
   private readonly now: () => number;
   private readonly runner: CheckRunner | null;
+  /** A line in the device's log after a firing (D185), where the check keeps one. */
+  private readonly note: (line: string) => void;
 
   constructor(private readonly deps: Deps) {
     this.now = deps.now ?? Date.now;
     const check = deps.rtc.check;
     this.runner = check ? new CheckRunner(check, (fired) => this.fired(fired), this.now) : null;
+    this.note = (line) => check?.note?.(line);
   }
 
   getState(): LiveState {
@@ -352,6 +355,7 @@ export class LiveSession {
 
   private fired(fired: Fired): void {
     const call = this.state.call;
+    this.note(`fired score=${fired.score.toFixed(3)} stills=${fired.stills.length} phase=${this.state.phase}`);
     if (!call || this.state.phase !== "live") return;
     this.set({ checkCovered: true });
     void this.flag(this.generation, call.id, fired, 0);
@@ -361,10 +365,12 @@ export class LiveSession {
   private async flag(gen: number, callId: string, fired: Fired, attempt: number): Promise<void> {
     try {
       const out = await this.deps.api.flag(callId, fired.score, fired.stills);
+      this.note(`flag ${out.outcome}`);
       if (gen !== this.generation) return;
       this.set({ checkOutcome: out.outcome });
       await this.apply(out.call, gen); // a hold has ended the call
     } catch (err) {
+      this.note(`flag failed ${codeOf(err)} ${err instanceof Error ? err.message.slice(0, 80) : ""}`);
       if (gen === this.generation && codeOf(err) === "network_error" && attempt < 2) {
         this.later(gen, RETRY_MS, () => void this.flag(gen, callId, fired, attempt + 1));
       }

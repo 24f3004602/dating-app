@@ -69,6 +69,10 @@ class LiveCheckModule : Module() {
 
     AsyncFunction("stop") Coroutine { -> withContext(Dispatchers.IO) { stop() } }
 
+    // A line from the check's JavaScript in the phone's log, for device passes (D185): numbers and
+    // codes only (src/calls/session.ts). Release builds don't log JavaScript's console.
+    Function("note") { line: String -> Log.i(TAG, line.take(160)) }
+
     // Live's calls stay out of screenshots, screen recordings and the recent-apps preview (T38,
     // D179): FLAG_SECURE on the app's window while the other person's video is on screen
     // (src/calls/screenGuard.ts). False when there's no window to protect.

@@ -46,6 +46,8 @@ export type CheckModel = {
   look(stream: StreamLike): Promise<Sample | null>;
   /** The call is over: let go of its video (the model stays loaded). */
   release?(): void;
+  /** A line in this device's own log, for device passes (D185): numbers and codes only. */
+  note?(line: string): void;
 };
 
 export type Fired = { score: number; stills: Still[] };
@@ -131,6 +133,7 @@ export class CheckRunner {
     const looking = this.stream !== null;
     this.stream = stream;
     this.recent = [];
+    this.model.note?.(`start looking=${looking}`);
     if (!looking) this.later(0);
   }
 
@@ -169,6 +172,7 @@ export class CheckRunner {
       .filter((s): s is Sample & { still: Still } => s.still !== null)
       .sort((a, b) => marqo(b) - marqo(a))
       .slice(0, MAX_STILLS);
+    this.model.note?.(`fires kept=${kept.length}`);
     if (kept.length === 0) return; // the server needs a frame to go with it
     this.recent = [];
     this.quietUntil = this.now() + COOLDOWN_MS;
