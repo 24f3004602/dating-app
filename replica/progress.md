@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-12-03
+Updated: 2026-12-05
 
 Kept short (CLAUDE.md). Each stage's full status and build logs up to 2026-11-24 are in git history (`git log -p -- replica/progress.md`); evidence is in `test-plan.md` (Results), decisions in `decision-log.md`, bugs in `bugs.md`.
 
@@ -15,6 +15,7 @@ The owner's request ("fix these"): Live calls kept out of screen recordings on A
 
 - **30e, the nudity check missed real nudity (D184): fixed and tested here; not released.** The owner's own test: nothing fired. Measured in a private check lab (numbers only): nsfwjs couldn't tell dressed from undressed on the laptop webcam, and D174's rule only let Marqo look after nsfwjs said 0.85, so 0 of 27 undressed looks counted. Now Marqo leads (sure at 0.95, or 0.75 with nsfwjs at 0.5; whole frame and centre square; 5% skin): 15 of 27, 0 of 74 dressed, 4 false looks of 5,390 everyday ones. Documents `beta-2026-12-04` (the check's wording, two-step sign-in's data). App 312, website 53, 12 mutants. **Released 2026-12-04 about 19:57 IST** (documents `beta-2026-12-04`; images from `b0a8f0c`; rollback `rollback-20261204`). **The real calls (D185):** the web check fired on the phone camera; the phone's own check saw the laptop webcam's nudity (Marqo 0.72-0.86) but never fired, because nsfwjs swung around its line frame to frame. Now three looks are judged together (Marqo's average at 0.75 with nsfwjs at 0.5 once, or Marqo at 0.95 twice): call 3's numbers fire three seconds in. Not yet: that APK and web app released, the phone's direction called again.
 - **BUG-011 (D186): no file upload from the Android app ever reached the server**: photos, the blue tick's selfie, and the check's flag (so the phone's check covered the video but warned nobody). Found in call 4 and a photo upload on the APK; the server side ruled out by uploads from the laptop. Now phones upload through XMLHttpRequest itself, and a failure logs Android's own error. App 315 passed. **On the phone (APK 0.1.31): a photo saved, and in call 6 the phone's check fired three seconds in, covered, reported: the laptop was warned, and a second firing held the member** (test members and the 3 frames deleted unseen). **Waiting for the owner:** the go to release the web app (D185's window rule, D186's uploads) and publish APK 0.1.31.
+- **30f, ten popular cities in Edit profile (D187): built and tested here; not released.** The owner: too many places under the area box (83). Now ten cities, India's largest (Ahmedabad, Bengaluru, Chennai, Delhi, Hyderabad, Jaipur, Kolkata, Mumbai, Pune, Surat). Each is a search for itself, so Delhi lists its 18 areas; any other town is typed. The API is unchanged; its featured list stays for older apps. App 318 passed, 8 mutants caught; checked in Chrome at 390 and 1440 px (axe, keyboard). AREAS-4 and the e2e paths run in CI. **Waiting for the owner:** the go to release it with the web app and a new APK (it supersedes 0.1.31).
 
 ## Stage 29, all of India and LGBTQ+ members (D160): live
 
