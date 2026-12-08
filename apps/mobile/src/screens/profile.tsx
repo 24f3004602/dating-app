@@ -9,7 +9,6 @@ import { StyleSheet, View } from "react-native";
 import {
   absoluteUrl,
   type MyProfile,
-  useAreas,
   useAreaSearch,
   useDeletePhoto,
   useMe,
@@ -29,7 +28,27 @@ import { color, radius, space } from "@/theme/tokens";
 import { useTour } from "@/tour/TourProvider";
 import { FormField } from "@/ui/FormField";
 import { MoreButton } from "@/ui/MoreButton";
-import { Body, Button, Caption, CardTitle, ChoiceGroup, Heading, ListRow, Loading, Notice, Plate, Row, Screen, Stack, SwitchRow, TextField, Thumb, Title } from "@/ui/primitives";
+import {
+  Body,
+  Button,
+  Caption,
+  CardTitle,
+  ChoiceGroup,
+  FieldError,
+  Heading,
+  ListRow,
+  Loading,
+  Notice,
+  Plate,
+  Row,
+  Screen,
+  Stack,
+  SuggestionChips,
+  SwitchRow,
+  TextField,
+  Thumb,
+  Title,
+} from "@/ui/primitives";
 import { Sheet } from "@/ui/Sheet";
 import { VerifiedTick } from "@/ui/VerifiedTick";
 import { GENDERS, IDENTITIES, INTENTS, type ProfileValues, profileSchema } from "@/validation/schemas";
@@ -37,6 +56,13 @@ import { GENDERS, IDENTITIES, INTENTS, type ProfileValues, profileSchema } from 
 const genderOptions = GENDERS.map((g) => ({ value: g, label: t.gender[g] }));
 const identityOptions = IDENTITIES.map((i) => ({ value: i, label: t.identity[i] }));
 const intentOptions = INTENTS.map((i) => ({ value: i, label: t.intent[i] }));
+
+/**
+ * The cities offered before anyone types (D187; the owner: "keep only 10 most famous cities"): India's
+ * ten largest by population, in alphabetical order. Each is a search for itself, so Delhi lists its
+ * own areas; any other town is typed. apps/api/tests/test_profiles.py checks each one finds its city.
+ */
+export const POPULAR_CITIES = ["Ahmedabad", "Bengaluru", "Chennai", "Delhi", "Hyderabad", "Jaipur", "Kolkata", "Mumbai", "Pune", "Surat"] as const;
 
 function QueryError({ error, retry }: { error: unknown; retry: () => void }) {
   return (
@@ -172,11 +198,13 @@ function toFormValues(p: MyProfile | null | undefined): ProfileValues {
 export function EditProfileScreen() {
   const router = useRouter();
   const profile = useMyProfile();
-  const areas = useAreas();
   const prompts = usePrompts();
   const save = useSaveProfile();
   const [failure, setFailure] = useState<string | null>(null);
   const [areaQuery, setAreaQuery] = useState("");
+  // A popular city's chip writes it into the search; the chips stay until the member types, so the
+  // one pressed keeps the focus (D187).
+  const [cityPressed, setCityPressed] = useState(false);
   const [picked, setPicked] = useState<{ id: string; city: string; name: string } | null>(null);
   const areaNeedle = areaQuery.trim();
   const searching = areaNeedle.length >= 2;
@@ -189,12 +217,12 @@ export function EditProfileScreen() {
     if (profile.data !== undefined) reset(toFormValues(profile.data));
   }, [profile.data, reset]);
 
-  if (profile.isPending || areas.isPending || prompts.isPending) return <Loading label={t.common.loading} />;
-  const failed = profile.error ?? areas.error ?? prompts.error;
+  if (profile.isPending || prompts.isPending) return <Loading label={t.common.loading} />;
+  const failed = profile.error ?? prompts.error;
   if (failed) {
     return (
       <Screen>
-        <QueryError error={failed} retry={() => void Promise.all([profile.refetch(), areas.refetch(), prompts.refetch()])} />
+        <QueryError error={failed} retry={() => void Promise.all([profile.refetch(), prompts.refetch()])} />
       </Screen>
     );
   }
@@ -203,11 +231,12 @@ export function EditProfileScreen() {
   const chosenKeys = form.watch("prompts").map((p) => p.key);
   const unused = (prompts.data ?? []).filter((p) => !chosenKeys.includes(p.key));
   const promptText = new Map((prompts.data ?? []).map((p) => [p.key, p.text]));
-  // Across India (D162): the featured list until two letters are typed, then the server's matches.
-  const shownAreas = searching ? (found.data ?? []) : (areas.data ?? []);
+  // Across India (D162): the server's matches once two letters are typed. Before that, ten popular
+  // cities to search with a tap (D187), not the server's featured list of 83 areas.
+  const shownAreas = searching ? (found.data ?? []) : [];
   // The chosen area stays in view whatever the list shows (impeccable's finish review, D116).
   const areaId = form.watch("areaId");
-  const chosenArea = [picked, ...shownAreas, ...(areas.data ?? []), profile.data?.area].find((a) => a?.id === areaId);
+  const chosenArea = [picked, ...shownAreas, profile.data?.area].find((a) => a?.id === areaId);
 
   const submit = form.handleSubmit(async (v) => {
     setFailure(null);
@@ -252,15 +281,28 @@ export function EditProfileScreen() {
       <View style={styles.areaGroup}>
         {chosenArea ? <Body>{fill(t.editProfile.areaChosen, { area: `${chosenArea.name}, ${chosenArea.city}` })}</Body> : null}
         <TextField label={t.editProfile.areaSearch} hint={`${t.editProfile.areaSearchHint} ${t.editProfile.areaHint}`} value={areaQuery}
-          onChangeText={setAreaQuery} autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
+          onChangeText={(text) => {
+            setAreaQuery(text);
+            setCityPressed(false);
+          }}
+          autoCorrect={false} autoCapitalize="none" returnKeyType="search" />
       </View>
-      <Controller control={form.control} name="areaId" render={({ field }) => (
+      {!searching || cityPressed ? (
+        <SuggestionChips label={t.editProfile.areaPopular} hint={t.editProfile.areaPopularHint} items={POPULAR_CITIES}
+          onPress={(city) => {
+            setAreaQuery(city);
+            setCityPressed(true);
+          }} />
+      ) : null}
+      <Controller control={form.control} name="areaId" render={({ field }) => searching ? (
         <ChoiceGroup label={t.editProfile.area} value={field.value} error={e.areaId?.message}
           onChange={(id) => {
             field.onChange(id);
             setPicked(shownAreas.find((a) => a.id === id) ?? null);
           }}
           options={shownAreas.map((a) => ({ value: a.id, label: `${a.name}, ${a.city}` }))} />
+      ) : (
+        <FieldError message={e.areaId?.message} />
       )} />
       {searching && found.isSuccess && !found.isPlaceholderData && shownAreas.length === 0 ? (
         <Body muted>{t.editProfile.areaNone}</Body>

@@ -39,12 +39,10 @@ export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => unwrap(api.GET("/v1/me")) });
 }
 
-export function useAreas() {
-  const { api } = useAuth();
-  return useQuery({ queryKey: keys.areas, queryFn: () => unwrap(api.GET("/v1/areas")), staleTime: Infinity });
-}
-
-/** Areas across India (D162): the server's matches once two letters are typed. */
+/**
+ * Areas across India (D162): the server's matches once two letters are typed. The app no longer
+ * asks for the featured list (D187); the API keeps it for apps built before searching.
+ */
 export function useAreaSearch(query: string) {
   const { api } = useAuth();
   const q = query.trim();

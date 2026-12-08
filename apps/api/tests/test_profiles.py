@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pathlib
+import re
 import uuid
 from typing import Any
 
@@ -91,6 +93,31 @@ async def test_searching_areas_across_india(client: AsyncClient, jobs: JobRunner
     assert await search("zzzz") == []
     for bad in ("p", "x" * 41):
         assert (await client.get("/v1/areas", params={"q": bad}, headers=auth(me))).status_code == 422
+
+
+def app_popular_cities() -> list[str]:
+    """The app's popular cities (D187), read from its source so the two can't drift apart."""
+    app = pathlib.Path(__file__).resolve().parents[2] / "mobile" / "src" / "screens" / "profile.tsx"
+    listed = re.search(r"export const POPULAR_CITIES = \[([^\]]*)\]", app.read_text(encoding="utf-8"))
+    assert listed, "POPULAR_CITIES isn't in the app's profile screen"
+    return re.findall(r'"([^"]+)"', listed.group(1))
+
+
+async def test_each_popular_city_in_the_app_finds_its_city(client: AsyncClient, jobs: JobRunner) -> None:
+    """AREAS-4 (D187): the app's ten popular cities, each searched as the app does when it's pressed:
+    the town itself first, or for Delhi, which has no single area, every one of its own areas."""
+    cities = app_popular_cities()
+    assert len(cities) == 10
+    me = await member(client, jobs, "a@example.com")
+    for city in cities:
+        r = await client.get("/v1/areas", params={"q": city}, headers=auth(me))
+        assert r.status_code == 200, r.text
+        found = [(a["name"], a["city"]) for a in r.json()]
+        if city == "Delhi":
+            assert {c for _, c in found} == {"Delhi"}, found
+            assert len(found) == 18  # all of migration 0004's, under the 20 a search returns
+        else:
+            assert found[0][0] == city, (city, found[:3])
 
 
 async def test_a_town_anywhere_in_india_can_be_your_area(client: AsyncClient, jobs: JobRunner) -> None:

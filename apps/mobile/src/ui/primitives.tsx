@@ -525,6 +525,33 @@ export function ChoiceGroup<T extends string>(props: ChoiceProps<T>) {
   );
 }
 
+/**
+ * Chips that act at once instead of being chosen (D187): a labelled group of buttons in the chip's
+ * look, never selected, pressed in stone. The area's popular cities, each a search for itself.
+ */
+export function SuggestionChips({ label, items, hint, onPress }: { label: string; items: readonly string[]; hint?: string; onPress: (item: string) => void }) {
+  const focusRingStyle = useRing();
+  return (
+    <View style={styles.field} role="group" aria-label={label}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.chips}>
+        {items.map((item) => (
+          <Pressable
+            key={item}
+            role="button"
+            aria-label={item}
+            accessibilityHint={hint}
+            onPress={() => onPress(item)}
+            style={(state) => [styles.chip, state.pressed && styles.chipPressed, focusStyle(state, focusRingStyle)]}
+          >
+            <Text style={styles.chipText}>{item}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function Notice({ kind, children }: { kind: "error" | "info" | "success"; children: ReactNode }) {
   useAnnounce(children, kind === "error");
   return (

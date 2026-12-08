@@ -107,6 +107,7 @@ export async function readyProfile(page: Page, who: { name: string; gender: "Wom
   await page.getByRole("radio", { name: who.gender, exact: true }).click();
   await page.getByRole("checkbox", { name: who.seeking, exact: true }).click();
   await page.getByRole("radio", { name: "A long-term relationship", exact: true }).click();
+  await page.getByRole("button", { name: "Delhi", exact: true }).click(); // a popular city searches itself (D187)
   await page.getByRole("radio", { name: "Saket, Delhi", exact: true }).click();
   await page.getByRole("radio", { name: "The festival I look forward to all year", exact: true }).click();
   await page.getByLabel("Your answer", { exact: true }).fill("Holi, for the colours.");

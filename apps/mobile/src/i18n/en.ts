@@ -154,9 +154,12 @@ export const en = {
     bioHint: "Up to 500 characters.",
     area: "Area",
     areaHint: "You can change your area once a day.",
-    // Areas across India (D162): the featured list, then a search from two letters.
+    // Areas across India (D162): a search from two letters, or one of ten popular cities (D187).
     areaSearch: "Find your town or area",
     areaSearchHint: "Two letters or more of a town, an area, or its city or state, anywhere in India.",
+    areaPopular: "Popular cities",
+    // A screen reader's hint on each city: it searches, it doesn't choose (D187).
+    areaPopularHint: "Searches for this city",
     areaNone: "Nothing matches that. Try a nearby town, or the city's name.",
     // GeoNames' licence (CC BY 4.0) asks for credit and to say the list was changed.
     areaSource: "Town list adapted from GeoNames (geonames.org), CC BY 4.0.",

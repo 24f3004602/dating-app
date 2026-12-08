@@ -307,6 +307,7 @@ Sign plates, not pills.
 ### Chips (ChoiceGroup, short options)
 - **Style:** white, a 1-point control-edge border, square, 44 tall, body text.
 - **State:** selected is a graphite fill with white label-type text and the drawn tick before it; pressed (unselected) is stone. A single choice is a radiogroup, several a group of checkboxes.
+- **Suggestions (SuggestionChips, D187):** the same chip as a button that acts at once, never selected (no fill, no tick), pressed stone, in a named group with its label above. Edit profile's popular cities: pressing one writes it into the area search, and they stay until the member types, so the focus stays on the one pressed.
 
 ### Choice list (ChoiceGroup for sentences; signature)
 Full-width rows, 48 or taller, a line on top of the list and under each row, the label in body type wrapping in its row. On the left the line's station roundel, filled graphite when chosen; several choices use the checkbox's square with the drawn tick. Pressed: stone. Used where options are sentences (Report, Privacy, intent, prompts).

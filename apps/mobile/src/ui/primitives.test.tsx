@@ -18,6 +18,7 @@ import {
   Notice,
   Screen,
   ScreenEdges,
+  SuggestionChips,
   SwitchRow,
   TextField,
   Thumb,
@@ -124,6 +125,24 @@ test("choices: the selected one is checked, and its tick is hidden from screen r
   expect(room).toHaveLength(1);
   await fireEvent.press(screen.getByRole("radio", { name: "Open to see" }));
   expect(onChange).toHaveBeenCalledWith("open");
+});
+
+test("suggestion chips: buttons in the chip's look, never selected, in a named group (D187)", async () => {
+  const onPress = jest.fn();
+  await render(<SuggestionChips label="Popular cities" hint="Searches for this city" items={["Delhi", "Pune"]} onPress={onPress} />);
+  expect(hostsWhere((p) => p.role === "group").map((n) => n.props["aria-label"])).toEqual(["Popular cities"]);
+  expect(screen.getByText("Popular cities")).toBeTruthy(); // the group's label is shown too
+  const delhi = screen.getByRole("button", { name: "Delhi" });
+  expect(delhi.props.accessibilityHint).toBe("Searches for this city");
+  // A button, not a choice: nothing to be checked, no tick.
+  expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  expect(delhi.props["aria-checked"]).toBeUndefined();
+  expect(drawnTicks()).toHaveLength(0);
+  // The chip's look: square, a 1-point control edge, white, 44 tall.
+  const look = StyleSheet.flatten(delhi.props.style as StyleProp<ViewStyle>);
+  expect(look).toMatchObject({ minHeight: 44, borderWidth: 1, borderRadius: 0, borderColor: color.borderInput, backgroundColor: color.bg });
+  await fireEvent.press(screen.getByRole("button", { name: "Pune" }));
+  expect(onPress).toHaveBeenCalledWith("Pune");
 });
 
 test("a checkbox toggles and reports its state", async () => {

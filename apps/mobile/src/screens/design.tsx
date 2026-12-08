@@ -27,6 +27,7 @@ import {
   Row,
   Screen,
   Stack,
+  SuggestionChips,
   TextField,
   TextLink,
   Title,
@@ -106,6 +107,8 @@ export function DesignGallery() {
         ]} />
       <ChoiceGroup layout="list" multiple label="Any of these sentences" value={sentences} onChange={setSentences}
         options={[{ value: "first", label: "The first sentence to tick" }, { value: "next", label: "The next sentence to tick" }]} />
+      {/* Chips that act at once instead of being chosen: Edit profile's popular cities (D187). */}
+      <SuggestionChips label="Suggestions" hint="Searches for it" items={["A quick search", "Another"]} onPress={noop} />
 
       <Heading>Notices and badges</Heading>
       <Notice kind="info">An informational notice.</Notice>

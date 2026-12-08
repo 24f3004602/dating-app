@@ -60,6 +60,11 @@ test("sign up, verify, create a profile, add a photo, set privacy, sign out", as
   await page.getByRole("radio", { name: "Woman", exact: true }).click();
   await page.getByRole("checkbox", { name: "Man", exact: true }).click();
   await page.getByRole("radio", { name: "A long-term relationship", exact: true }).click();
+  // The area (D187): ten popular cities until something is typed, no list of areas; Delhi lists its own.
+  await expect(page.getByRole("group", { name: "Popular cities" }).getByRole("button")).toHaveCount(10);
+  await expect(page.getByRole("radio", { name: "Saket, Delhi", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Delhi", exact: true }).click();
+  await expect(page.getByLabel("Find your town or area", { exact: true })).toHaveValue("Delhi");
   await page.getByRole("radio", { name: "Saket, Delhi", exact: true }).click();
   await page.getByRole("radio", { name: "The festival I look forward to all year", exact: true }).click();
   await page.getByLabel("Your answer", { exact: true }).fill("Holi, for the colours.");

@@ -4,9 +4,12 @@ import { StyleSheet } from "react-native";
 
 import { fill, t } from "@/i18n/en";
 import { color, space } from "@/theme/tokens";
-import { EditProfileScreen, PhotosScreen, PrivacyScreen, ProfileScreen } from "@/screens/profile";
+import { EditProfileScreen, PhotosScreen, POPULAR_CITIES, PrivacyScreen, ProfileScreen } from "@/screens/profile";
 import { fakeApi, problem } from "@/test/fakeApi";
 import { renderWithApp } from "@/test/render";
+
+declare const __dirname: string;
+const { readFileSync } = require("fs") as { readFileSync: (path: string, encoding: "utf8") => string };
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
@@ -29,6 +32,8 @@ const TOWNS = [
   { id: "gn.1259229", city: "Maharashtra", name: "Pune" },
   { id: "gn.1253985", city: "Rajasthan", name: "Udaipur (Jhunjhunu)" },
 ];
+/** The popular cities' buttons (D187), by their names. */
+const CITY = new RegExp(`^(${POPULAR_CITIES.join("|")})$`);
 /** GET /v1/areas: the featured list, or the matches for `q` (names, cities and states that start with it). */
 function areasApi(req: { query: URLSearchParams }) {
   const q = req.query.get("q");
@@ -115,14 +120,14 @@ test("edit profile: required fields are checked before saving", async () => {
   await fireEvent.press(await screen.findByRole("button", { name: t.common.save }));
   expect(await screen.findByText("Enter your first name.")).toBeTruthy();
   expect(screen.getByText("Choose what you're looking for.")).toBeTruthy();
-  expect(screen.getByText("Choose your area.")).toBeTruthy();
+  expect(screen.getByText("Choose your area.")).toBeTruthy(); // under the popular cities, nothing searched (D187)
   expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
 });
 
 test("edit profile: a complete form saves the API's shape", async () => {
   const { api, calls } = fakeApi({
     "GET /v1/me/profile": () => problem(404, "profile_not_found"),
-    "GET /v1/areas": () => ({ status: 200, body: AREAS }),
+    "GET /v1/areas": areasApi,
     "GET /v1/prompts": () => ({ status: 200, body: PROMPTS }),
     "PUT /v1/me/profile": () => ({ status: 200, body: PROFILE }),
   });
@@ -132,7 +137,8 @@ test("edit profile: a complete form saves the API's shape", async () => {
   await fireEvent.press(screen.getByRole("checkbox", { name: t.gender.man }));
   expect(StyleSheet.flatten(screen.getByRole("radio", { name: t.intent.figuring_out }).props.style).borderBottomWidth).toBe(1); // a list (D112)
   await fireEvent.press(screen.getByRole("radio", { name: t.intent.long_term }));
-  await fireEvent.press(screen.getByRole("radio", { name: "Saket, Delhi" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Delhi" })); // a popular city (D187)
+  await fireEvent.press(await screen.findByRole("radio", { name: "Saket, Delhi" }));
   await fireEvent.press(screen.getByRole("radio", { name: PROMPTS[0]!.text }));
   await fireEvent.changeText(screen.getByLabelText(t.editProfile.answer), "Holi, for the colours.");
   await fireEvent.press(screen.getByRole("button", { name: t.common.save }));
@@ -178,34 +184,40 @@ test("profile: your LGBTQ+ labels show on your card only when you added them (PR
 test("edit profile: the area limit gets a clear message", async () => {
   const { api } = fakeApi({
     "GET /v1/me/profile": () => ({ status: 200, body: PROFILE }),
-    "GET /v1/areas": () => ({ status: 200, body: AREAS }),
+    "GET /v1/areas": areasApi,
     "GET /v1/prompts": () => ({ status: 200, body: PROMPTS }),
     "PUT /v1/me/profile": () => problem(429, "area_change_limited"),
   });
   await renderWithApp(<EditProfileScreen />, api);
+  await fireEvent.changeText(await screen.findByLabelText(t.editProfile.areaSearch), "noi");
   await fireEvent.press(await screen.findByRole("radio", { name: "Sector 18, Noida" }));
   await fireEvent.press(screen.getByRole("button", { name: t.common.save }));
   expect(await screen.findByText(t.editProfile.areaLimited)).toBeTruthy();
 });
 
-test("edit profile: the featured areas, then a search across India from two letters, and a clear word when nothing matches (MOB-29, AREA-APP-1)", async () => {
+test("edit profile: ten popular cities, then a search across India from two letters, and a clear word when nothing matches (MOB-29, AREA-APP-1, D187)", async () => {
   const { api, calls } = fakeApi({
     "GET /v1/me/profile": () => problem(404, "profile_not_found"),
     "GET /v1/areas": areasApi,
     "GET /v1/prompts": () => ({ status: 200, body: PROMPTS }),
   });
   await renderWithApp(<EditProfileScreen />, api);
-  expect(await screen.findByRole("radio", { name: "Saket, Delhi" })).toBeTruthy();
-  expect(screen.getByRole("radio", { name: "Sector 18, Noida" })).toBeTruthy();
-  expect(screen.queryByRole("radio", { name: "Pune, Maharashtra" })).toBeNull(); // only when searched for
+  // Before anyone types: India's ten largest cities as buttons, in alphabetical order, and no list of areas.
+  expect(await screen.findByText(t.editProfile.areaPopular)).toBeTruthy();
+  const cities = screen.getAllByRole("button", { name: CITY });
+  expect(cities.map((c) => c.props.accessibilityLabel)).toEqual([...POPULAR_CITIES]);
+  expect(new Set(POPULAR_CITIES).size).toBe(10);
+  expect([...POPULAR_CITIES].sort()).toEqual([...POPULAR_CITIES]);
+  expect(cities[0]!.props.accessibilityHint).toBe(t.editProfile.areaPopularHint); // it searches, it doesn't choose
+  expect(screen.queryAllByRole("radio", { name: /, (Delhi|Noida|Maharashtra)$/ })).toHaveLength(0);
   expect(screen.getByText(t.editProfile.areaSource)).toBeTruthy(); // GeoNames' credit
   const find = screen.getByLabelText(t.editProfile.areaSearch);
-  await fireEvent.changeText(find, "p"); // one letter: still the featured list, nothing asked
-  expect(screen.getByRole("radio", { name: "Saket, Delhi" })).toBeTruthy();
+  await fireEvent.changeText(find, "p"); // one letter: still the cities, nothing asked
+  expect(screen.getAllByRole("button", { name: CITY })).toHaveLength(10);
   expect(calls.some((c) => c.query.has("q"))).toBe(false);
   await fireEvent.changeText(find, "PUN"); // any case
   expect(await screen.findByRole("radio", { name: "Pune, Maharashtra" })).toBeTruthy();
-  expect(screen.queryByRole("radio", { name: "Saket, Delhi" })).toBeNull();
+  expect(screen.queryAllByRole("button", { name: CITY })).toHaveLength(0); // typed: the matches take the cities' place
   expect(calls.filter((c) => c.query.has("q")).map((c) => c.query.get("q"))).toEqual(["PUN"]);
   await fireEvent.changeText(find, "noi"); // a city
   expect(await screen.findByRole("radio", { name: "Sector 18, Noida" })).toBeTruthy();
@@ -213,8 +225,52 @@ test("edit profile: the featured areas, then a search across India from two lett
   expect(await screen.findByText(t.editProfile.areaNone)).toBeTruthy();
   expect(screen.queryAllByRole("radio", { name: /, (Delhi|Noida|Maharashtra)$/ })).toHaveLength(0); // the other chip groups keep theirs
   await fireEvent.changeText(find, "");
-  expect(screen.getAllByRole("radio", { name: /, (Delhi|Noida)$/ })).toHaveLength(2); // the featured list again
+  expect(screen.getAllByRole("button", { name: CITY })).toHaveLength(10); // the cities again
+  expect(screen.queryAllByRole("radio", { name: /, (Delhi|Noida|Maharashtra)$/ })).toHaveLength(0);
   expect(screen.queryByText(t.editProfile.areaNone)).toBeNull();
+  // The server's featured list (83 areas, for apps built before searching) is never asked for.
+  expect(calls.filter((c) => c.path === "/v1/areas" && !c.query.has("q"))).toHaveLength(0);
+});
+
+test("edit profile: each popular city is a town in the server's list, or Delhi of NCR's own areas (AREA-APP-4, D187)", () => {
+  // The API's own test (AREAS-4) searches each one; this catches a city the data doesn't have ("Goa", "Gurgaon")
+  // whenever the app changes.
+  const api = `${__dirname}/../../../api`;
+  const csv = readFileSync(`${api}/migrations/data/india_areas.csv`, "utf8").split("\n").slice(1);
+  const towns = new Set(csv.map((line) => line.split(",")[2]));
+  const ncr = readFileSync(`${api}/migrations/versions/0004_profiles_media.py`, "utf8");
+  expect(towns.size).toBeGreaterThan(3000);
+  for (const city of POPULAR_CITIES) expect([city, towns.has(city) || ncr.includes(`", "${city}", "`)]).toEqual([city, true]);
+});
+
+test("edit profile: a popular city searches itself, its areas to choose from, the cities kept until you type (AREA-APP-3, D187)", async () => {
+  const { api, calls } = fakeApi({
+    "GET /v1/me/profile": () => ({ status: 200, body: { ...PROFILE, area: TOWNS[1] } }),
+    "GET /v1/areas": areasApi,
+    "GET /v1/prompts": () => ({ status: 200, body: PROMPTS }),
+    "PUT /v1/me/profile": () => ({ status: 200, body: PROFILE }),
+  });
+  await renderWithApp(<EditProfileScreen />, api);
+  const find = await screen.findByLabelText(t.editProfile.areaSearch);
+  // Delhi has no single area, only its own: the city's button writes it into the box, and they're listed.
+  await fireEvent.press(screen.getByRole("button", { name: "Delhi" }));
+  expect(screen.getByLabelText(t.editProfile.areaSearch).props.value).toBe("Delhi");
+  await fireEvent.press(await screen.findByRole("radio", { name: "Saket, Delhi" }));
+  expect(screen.getByText(fill(t.editProfile.areaChosen, { area: "Saket, Delhi" }))).toBeTruthy();
+  // The cities stay while the box holds the one pressed, so the focus stays put; another can be pressed.
+  expect(screen.getAllByRole("button", { name: CITY })).toHaveLength(10);
+  await fireEvent.press(screen.getByRole("button", { name: "Pune" }));
+  expect(await screen.findByRole("radio", { name: "Pune, Maharashtra" })).toBeTruthy();
+  expect(screen.queryByRole("radio", { name: "Saket, Delhi" })).toBeNull();
+  expect(screen.getByText(fill(t.editProfile.areaChosen, { area: "Saket, Delhi" }))).toBeTruthy(); // pressing a city chooses nothing
+  expect(calls.filter((c) => c.query.has("q")).map((c) => c.query.get("q"))).toEqual(["Delhi", "Pune"]);
+  // Typing puts the matches in the cities' place.
+  await fireEvent.changeText(find, "noi");
+  expect(await screen.findByRole("radio", { name: "Sector 18, Noida" })).toBeTruthy();
+  expect(screen.queryAllByRole("button", { name: CITY })).toHaveLength(0);
+  await fireEvent.press(screen.getByRole("button", { name: t.common.save }));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect((calls.find((c) => c.method === "PUT")?.body as { area_id: string }).area_id).toBe("delhi.saket");
 });
 
 test("edit profile: a town found by searching is chosen, stays in view and is saved (AREA-APP-2, D162)", async () => {
@@ -230,7 +286,7 @@ test("edit profile: a town found by searching is chosen, stays in view and is sa
   const find = screen.getByLabelText(t.editProfile.areaSearch);
   await fireEvent.changeText(find, "pune");
   await fireEvent.press(await screen.findByRole("radio", { name: "Pune, Maharashtra" }));
-  await fireEvent.changeText(find, ""); // back to the featured list, without Pune
+  await fireEvent.changeText(find, ""); // back to the popular cities, without Pune
   expect(screen.queryByRole("radio", { name: "Pune, Maharashtra" })).toBeNull();
   expect(screen.getByText(fill(t.editProfile.areaChosen, { area: "Pune, Maharashtra" }))).toBeTruthy();
   await fireEvent.press(screen.getByRole("button", { name: t.common.save }));

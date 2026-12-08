@@ -530,6 +530,14 @@
       "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px; border: 1px solid #78736b; border-radius: 0; background: #ffffff; color: #1c1b19; font-family: Anek, 'Nirmala UI', system-ui, sans-serif; font-size: 16px; line-height: 24px; cursor: pointer; } .ds-chip:active { background: #f5f3f0; } .ds-chip[aria-checked=true] { background: #1c1b19; border-color: #1c1b19; color: #ffffff; font-weight: 600; } .ds-chip:focus-visible { outline: 2px solid #2453c4; outline-offset: 2px; } .ds-tick { display: inline-block; width: 7px; height: 12px; margin: -3px 4px 0; border-right: 3px solid #ffffff; border-bottom: 3px solid #ffffff; transform: rotate(45deg); }"
     },
     {
+      "name": "Suggestion Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Chips that act at once (D187): buttons in the chip's look, never selected, in a named group; Edit profile's popular cities, each a search for itself.",
+      "html": "<div class=\"ds-chips\" role=\"group\" aria-label=\"Popular cities\"><button class=\"ds-chip\">Delhi</button><button class=\"ds-chip\">Mumbai</button></div>",
+      "css": ".ds-chips { display: flex; flex-wrap: wrap; gap: 8px; } .ds-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #78736b; border-radius: 0; background: #ffffff; color: #1c1b19; font-family: Anek, 'Nirmala UI', system-ui, sans-serif; font-size: 16px; line-height: 24px; cursor: pointer; } .ds-chip:active { background: #f5f3f0; } .ds-chip:focus-visible { outline: 2px solid #2453c4; outline-offset: 2px; }"
+    },
+    {
       "name": "Choice List",
       "kind": "custom",
       "refersTo": "list-row",

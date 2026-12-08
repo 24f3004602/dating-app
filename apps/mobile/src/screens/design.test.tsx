@@ -28,6 +28,8 @@ test("the gallery shows every colour role and every component state", async () =
   expect(screen.getByRole("radio", { name: "Option two", checked: true })).toBeTruthy();
   await fireEvent.press(screen.getByRole("checkbox", { name: "Second" }));
   expect(screen.getByRole("checkbox", { name: "Second", checked: true })).toBeTruthy();
+  // Suggestion chips (D187): buttons, not choices.
+  expect(screen.getByRole("button", { name: "A quick search" }).props.accessibilityHint).toBe("Searches for it");
 });
 
 test("the gallery shows the Interchange's signs, lists, choice lists, More options and a sheet (DS-4)", async () => {
