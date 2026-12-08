@@ -46,13 +46,14 @@ export function PhotoCheckScreen() {
     const shot = await ImagePicker.launchCameraAsync({
       mediaTypes: ["images"],
       cameraType: ImagePicker.CameraType.front,
-      quality: 0.9,
+      // As taken: the selfie is shrunk and saved once, on the device, before it's sent (D189).
+      quality: 1,
       exif: false,
     });
     const asset = shot.canceled ? undefined : shot.assets[0];
     if (!asset) return;
     send.mutate(
-      { uri: asset.uri, mimeType: asset.mimeType, fileName: asset.fileName ?? "selfie.jpg" },
+      { uri: asset.uri, mimeType: asset.mimeType, fileName: asset.fileName ?? "selfie.jpg", width: asset.width, height: asset.height },
       { onError: (err) => setFailure(messageFor(err)) },
     );
   };

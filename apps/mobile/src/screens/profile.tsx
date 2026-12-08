@@ -357,7 +357,8 @@ export function PhotosScreen() {
     const asset = picked.canceled ? undefined : picked.assets[0];
     if (!asset) return;
     upload.mutate(
-      { uri: asset.uri, mimeType: asset.mimeType, fileName: asset.fileName },
+      // Shrunk on the device before it's sent (D189); the size helps a very wide photo keep enough height.
+      { uri: asset.uri, mimeType: asset.mimeType, fileName: asset.fileName, width: asset.width, height: asset.height },
       { onError: (err) => setFailure(messageFor(err)) },
     );
   };

@@ -45,6 +45,9 @@ jest.mock("expo-speech", () => ({
 // Google's ads SDK has no native module under Jest: stand-ins that record what was asked (D137).
 jest.mock("react-native-google-mobile-ads", () => require("@/test/googleMobileAds").fakeGoogleMobileAds());
 
+// Photos are shrunk on the device before upload (D189): a stand-in that records each one.
+jest.mock("expo-image-manipulator", () => require("@/test/imageManipulator").fakeImageManipulator());
+
 // A screen's top-bar actions render in place under Jest (no navigator; src/test/expoRouter.ts).
 // Files that mock expo-router themselves win.
 jest.mock("expo-router", () => require("@/test/expoRouter").expoRouterInPlace());

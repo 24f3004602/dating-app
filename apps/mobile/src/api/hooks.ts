@@ -1,7 +1,8 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Platform } from "react-native";
 
-import { ApiError, type Schemas, unwrap } from "@/api/client";
+import { type Api, ApiError, type Schemas, unwrap } from "@/api/client";
+import { type PickedImage, preparePhoto } from "@/api/preparePhoto";
 import { useAuth } from "@/auth/AuthProvider";
 
 export const keys = {
@@ -83,7 +84,7 @@ export function useSavePrivacy() {
   });
 }
 
-export type PickedImage = { uri: string; mimeType?: string | null; fileName?: string | null };
+export type { PickedImage } from "@/api/preparePhoto";
 
 async function asFormData(image: PickedImage): Promise<FormData> {
   const form = new FormData();
@@ -99,13 +100,24 @@ async function asFormData(image: PickedImage): Promise<FormData> {
   return form;
 }
 
+/**
+ * A picked photo, shrunk on the device first (D189), sent through the upload path that works on
+ * phones (D186). On the web the shrunk copy is a blob URL, let go once it's sent.
+ */
+async function uploadPicked<T>(api: Api, path: string, image: PickedImage): Promise<T> {
+  const prepared = await preparePhoto(image);
+  try {
+    return await api.upload<T>(path, await asFormData(prepared));
+  } finally {
+    if (prepared.uri !== image.uri && prepared.uri.startsWith("blob:")) URL.revokeObjectURL(prepared.uri);
+  }
+}
+
 export function useUploadPhoto() {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (image: PickedImage) => {
-      return api.upload<Schemas["PhotoOut"]>("/v1/me/photos", await asFormData(image)); // D186
-    },
+    mutationFn: (image: PickedImage) => uploadPicked<Schemas["PhotoOut"]>(api, "/v1/me/photos", image),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.photos });
       void qc.invalidateQueries({ queryKey: keys.profile });
@@ -133,9 +145,7 @@ export function useSendSelfie() {
   const { api } = useAuth();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (image: PickedImage) => {
-      return api.upload<Schemas["PhotoCheckOut"]>("/v1/me/photo-check/selfie", await asFormData(image)); // D186
-    },
+    mutationFn: (image: PickedImage) => uploadPicked<Schemas["PhotoCheckOut"]>(api, "/v1/me/photo-check/selfie", image),
     onSuccess: (check) => qc.setQueryData(keys.photoCheck, check),
   });
 }

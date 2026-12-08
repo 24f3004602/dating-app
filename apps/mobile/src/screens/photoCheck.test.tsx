@@ -9,6 +9,7 @@ import * as ImagePicker from "expo-image-picker";
 import { fill, t } from "@/i18n/en";
 import { PhotoCheckScreen } from "@/screens/photoCheck";
 import { fakeApi, problem } from "@/test/fakeApi";
+import { manipulations } from "@/test/imageManipulator";
 import { renderWithApp } from "@/test/render";
 
 jest.mock("expo-image-picker", () => ({
@@ -16,10 +17,13 @@ jest.mock("expo-image-picker", () => ({
   requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchCameraAsync: jest.fn(async () => ({
     canceled: false,
-    assets: [{ uri: "file:///selfie.jpg", mimeType: "image/jpeg", fileName: "selfie.jpg" }],
+    assets: [{ uri: "file:///selfie.jpg", mimeType: "image/jpeg", fileName: "selfie.jpg", width: 3024, height: 4032 }],
   })),
 }));
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  manipulations.length = 0;
+});
 
 const check = (over: Record<string, unknown> = {}, status = 200) => ({
   status,
@@ -46,9 +50,14 @@ test("TICK-APP-1: a gesture, a selfie from the front camera, then our team", asy
   expect(await screen.findByText(t.photoCheck.gestures.thumbs_up)).toBeTruthy();
   expect(screen.getByText(fill(t.photoCheck.until, { time: "11:45" }))).toBeTruthy(); // 06:15 UTC is 11:45 in India
   expect(screen.queryByRole("button", { name: t.photoCheck.start })).toBeNull();
+  const append = jest.spyOn(FormData.prototype, "append");
   await fireEvent.press(screen.getByRole("button", { name: t.photoCheck.take }));
   expect(await screen.findByText(t.photoCheck.pending)).toBeTruthy();
-  expect(ImagePicker.launchCameraAsync).toHaveBeenCalledWith(expect.objectContaining({ cameraType: "front", exif: false }));
+  // As taken (no second compression), then shrunk on the device and sent as that copy (PHOTO-PREP-6, D189).
+  expect(ImagePicker.launchCameraAsync).toHaveBeenCalledWith(expect.objectContaining({ cameraType: "front", exif: false, quality: 1 }));
+  expect(manipulations.map((m) => [m.uri, m.options?.maxWidth, m.saved?.format])).toEqual([["file:///selfie.jpg", 1600, "jpeg"]]);
+  expect(append).toHaveBeenCalledWith("file", { uri: "file:///cache/ImageManipulator/1.jpg", name: "selfie.jpg", type: "image/jpeg" });
+  append.mockRestore();
   expect(calls.filter((c) => c.method === "POST" && c.path === "/v1/me/photo-check/selfie")).toHaveLength(1);
   expect(screen.queryByRole("button", { name: t.photoCheck.take })).toBeNull();
   expect(screen.queryByRole("button", { name: t.photoCheck.start })).toBeNull();

@@ -6,6 +6,7 @@ import { fill, t } from "@/i18n/en";
 import { color, space } from "@/theme/tokens";
 import { EditProfileScreen, PhotosScreen, POPULAR_CITIES, PrivacyScreen, ProfileScreen } from "@/screens/profile";
 import { fakeApi, problem } from "@/test/fakeApi";
+import { manipulations } from "@/test/imageManipulator";
 import { renderWithApp } from "@/test/render";
 
 declare const __dirname: string;
@@ -17,7 +18,7 @@ jest.mock("expo-image-picker", () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchImageLibraryAsync: jest.fn(async () => ({
     canceled: false,
-    assets: [{ uri: "file:///photo.jpg", mimeType: "image/jpeg", fileName: "photo.jpg" }],
+    assets: [{ uri: "file:///photo.jpg", mimeType: "image/jpeg", fileName: "PXL_20261204.jpg", width: 8160, height: 6144 }],
   })),
 }));
 
@@ -342,9 +343,15 @@ test("photos: list, upload from the picker, then move and delete behind each pho
   // Moving and deleting wait behind each photo's options (D109); the page holds only the photos.
   for (const name of [t.photos.moveUp, t.photos.moveDown, t.photos.remove]) expect(screen.queryByRole("button", { name })).toBeNull();
 
+  manipulations.length = 0;
+  const append = jest.spyOn(FormData.prototype, "append");
   await fireEvent.press(screen.getByRole("button", { name: t.photos.add }));
   await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/v1/me/photos")).toBe(true));
   expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledWith(expect.objectContaining({ exif: false }));
+  // Shrunk on the device first (PHOTO-PREP-6, D189): the 50 MP photo went into the 1600 box, and its copy was sent.
+  expect(manipulations.map((m) => [m.uri, m.options?.maxWidth])).toEqual([["file:///photo.jpg", 1600]]);
+  expect(append).toHaveBeenCalledWith("file", { uri: "file:///cache/ImageManipulator/1.jpg", name: "PXL_20261204.jpg", type: "image/jpeg" });
+  append.mockRestore();
   expect(await screen.findByLabelText("Your photo 3 of 3")).toBeTruthy();
 
   // The first photo can only move later; moving closes the sheet.
