@@ -190,6 +190,22 @@ Evidence: the API's access log (no such POST at all); the same multipart uploads
 Suspected cause: not confirmed. The uploads went through openapi-fetch, which wraps the FormData in a `Request` before React Native's fetch polyfill sends it; something on that path fails before the request leaves the phone. No upload had ever been checked on a phone before (the web app's worked).
 Status: fixed (D186; APK 0.1.31, checked on the owner's Pixel 2026-12-04): on phones, uploads go through React Native's XMLHttpRequest directly (the usual way React Native sends files), and a failure writes Android's own error text to the phone's log. A photo upload saved (201), and in a real call the phone's check reported its firing: the laptop was warned, then held. Released 2026-12-08 (D188): APK 0.1.33 published (`android-20261208-3e94088`).
 
+### BUG-012: most photo uploads from a phone failed, after a long wait
+
+- Severity: S2 (members on the APK couldn't add most photos from their camera, and waited up to a minute to be told so)
+- Flow / case: the photo upload and the blue tick's selfie (`apps/mobile/src/screens/profile.tsx`, `apps/mobile/src/screens/photoCheck.tsx`, `apps/mobile/src/api/hooks.ts`)
+- Screen: Photos; the blue tick
+- Build: APK 0.1.31 (every build before it never reached the server at all, BUG-011); the web app too, for large files  Browser / device: the owner's Pixel 8 Pro, against the live beta (2026-12-04)
+
+Steps
+1. In the Android app, Photos, then Add a photo, then a photo from the phone's camera.
+
+Expected: the photo is uploaded in a few seconds (waiting for review).
+Actual: 4 of 5 uploads failed: a 400 after 24 s, then 422s after 22, 60 and 15 s; one worked in 2.4 s.
+Evidence: the API's access log (`/v1/me/photos`, 2026-12-04 16:46-16:50 UTC). The server takes at most 10 MB and 40 megapixels and keeps 1080 px; the picker sent the original file (`quality: 1`).
+Suspected cause: full-size phone photos. A Pixel 8 Pro's 50 MP mode is over 40 megapixels, and a motion photo (its video inside) or an Ultra HDR JPEG can pass 10 MB. The 400 was most likely a long multipart body that arrived broken. The 422s' codes aren't logged, so which limit each one hit isn't known.
+Status: fixed in code (D189): photos and selfies are shrunk to a 1600 px JPEG on the device first. To check on the phone with a real large photo.
+
 ## To check
 
 - **A dev-only "NAVIGATE … was not handled by any navigator" console error** (2026-11-11, Expo Go 58.0.5 on the owner's Pixel 8 Pro). It appeared once, when an `exp://…/--/discover` link was sent to an app still running a bundle from a dev server that had just been stopped. The app still opened on Today. Not reproduced on a cold start with the same link. Check in a development build: open a deep link (a notification, a reset email) while the app is starting.
