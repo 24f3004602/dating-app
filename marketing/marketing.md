@@ -318,3 +318,18 @@ Scene 9's end card isn't a capture: make it in the editor with the app's colours
 #1c1b19 behind white text, marigold #f5b544 and teal #0e6670 as accents) and "Free to join · 18+ ·
 kinaara.online". In 05-live the End tap's fading circle passes over "Like Kabir" for a moment: cut
 just after the call ends if it reads as a tap.
+
+### The finished Reel (2026-12-10)
+
+`Desktop\Kinaara Reel clips\Kinaara-Reel-60s.mp4`: 60.00 s, 1080 x 1920, 30 fps, H.264, about 10 Mbps
+(71.5 MB), no sound. Claude edited it from the captured frames with code, because Claude can't
+operate Clipchamp's screen (no screen control, and it needs your Microsoft sign-in): section 4's nine
+scenes at their timings, each scene's words at the top in the app's sign font, the app's screen
+below in rounded corners, "Demo profiles" wherever a profile shows, 0.2 s crossfades, and the end
+card (the two rings, KINAARA, "Fewer, better introductions", "Free to join · 18+", kinaara.online).
+Windows' own media engine reads it as H.264 1080 x 1920, 30 fps, 60.00 s.
+
+**To post:** add music from Instagram's library (licensed for Reels) when posting, or record the
+script's voiceover lines in Instagram's editor; the words on screen already carry the message.
+Upload from instagram.com on the laptop, or copy the file to the phone first (USB or Google Drive;
+WhatsApp would shrink it).
