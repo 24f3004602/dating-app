@@ -293,3 +293,28 @@ hidden), then everything was reset.
 - The nudge appears for words on the app's list, such as "stupid" or "bewakoof".
 - When we're done, I stop the copy (it uses memory the live beta needs) and delete the demo
   profiles, their photos and the passwords if you want.
+
+### The captured clips (2026-12-10)
+
+Claude captured every scene on the private copy at the Reel's full size, 1080 x 1920, 30 fps, as WebM
+files (VP9, no sound), in `Desktop\Kinaara Reel clips`. A soft circle marks each tap; typing appears
+letter by letter. Edit them in Clipchamp (free in Windows 11: it opens WebM and exports the MP4
+Instagram wants) or on your phone.
+
+| clip | length | for scene | what's in it |
+| --- | --- | --- | --- |
+| 01-welcome | 9 s | 1-2 | the welcome with its video loop; "Create an account" tapped at about 6 s |
+| 03a-what-you-want | 5 s | 3 | "A long-term relationship", then "Marriage" tapped in Edit profile |
+| 03b-today | 4 s (still) | 3, 6, 7 | Today's card: Kabir, 27, Photo verified, Marriage, "5 to 15 km away" |
+| 04a-like-with-a-note | 14 s | 4 | the card opened, his photos and prompts, a note typed, Like: "Liked. 9 likes left today." |
+| 04b-likes | 4 s (still) | 4 | Kabir's Likes: Ananya, with her note |
+| 05-live | 28 s | 5 | the rules and I agree (0-6 s), "Looking for someone…" (trim it), the call with "Kabir's video is hidden" and the minute counting (about 19-25 s), End, "Like Kabir" |
+| 06a-blue-tick | 8 s | 6 | You, The blue tick: what it means, "Get a gesture" |
+| 06b-verified | 4 s (still) | 6 | Kabir's blue tick page: "Your photos are verified" |
+| 07-match-and-chat | 26 s | 7 | Ananya's profile, Like, "It's a match!", the chat: "you're stupid", the nudge, Edit message, a kind message, the ⋮ menu with Block and Report |
+| 08-pause | 4 s | 8 | Privacy: "Pause new introductions" switched on |
+
+Scene 9's end card isn't a capture: make it in the editor with the app's colours (graphite
+#1c1b19 behind white text, marigold #f5b544 and teal #0e6670 as accents) and "Free to join · 18+ ·
+kinaara.online". In 05-live the End tap's fading circle passes over "Like Kabir" for a moment: cut
+just after the call ends if it reads as a tap.
