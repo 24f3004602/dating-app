@@ -224,10 +224,10 @@ About 135 words of voiceover, a calm pace. Every claim below is something the ap
 | 1 | 0:00-0:03 | The welcome screen's route map: the two lines moving toward each other | **Tired of endless swiping?** | "Tired of swiping through endless profiles?" |
 | 2 | 0:03-0:07 | The welcome screen: "Fewer, better introductions", then a tap on "Create an account" | **Kinaara: fewer, better introductions** | "This is Kinaara. Fewer people. The right people." |
 | 3 | 0:07-0:15 | Edit profile: tap "Marriage" under what you want; then the Today tab, scrolling a demo card (name, age, intention, area, "5 to 15 km away") | **Say what you want. Meet people who want the same.** | "Choose what you want: marriage, or something long-term. Every day, you get a short list of people who want the same." |
-| 4 | 0:15-0:23 | On a card: Like, type a note, send ("Liked. 9 likes left today."); then the Likes tab with a like and its note | **10 likes a day. The same for everyone. See who liked you, free.** | "Everyone gets ten likes a day. Nobody can buy more. And you can see who liked you, for free." |
-| 5 | 0:23-0:33 | Live in the web app: the rules card, Start, "Looking for someone…", the call with the other video hidden, a tap to show it, then Like after the call | **Live: a short video call before you match** / **Their video stays hidden until you choose** | "Want to see them before you chat? Live puts you on a short video call with someone who fits. Their video stays hidden until you say so." |
-| 6 | 0:33-0:40 | The blue tick screen (the gesture to copy), then a profile with "Photo verified" | **Blue tick = checked by a real person** | "A blue tick means our team checked their selfie against their photos." |
-| 7 | 0:40-0:49 | A chat: type "you're stupid", the "Send it anyway?" nudge appears, tap Edit message; then a card's distance band; then More options with Block and Report | **Kind chats** / **Your area, never your exact location** / **Block and report: always free** | "A hurtful message? Kinaara asks you to think again. Others see only your area, never your exact spot. Block and report are always free." |
+| 4 | 0:15-0:23 | Open the card, type a note under "Add a note (optional)", tap Like ("Liked. 9 likes left today."); then, as the other person, the Likes tab with the like and its note | **10 likes a day. The same for everyone. See who liked you, free.** | "Everyone gets ten likes a day. Nobody can buy more. And you can see who liked you, for free." |
+| 5 | 0:23-0:33 | Live in the web app: the rules card, I agree, Start, "Looking for someone…", the call with "Kabir's video is hidden" and the minute counting down, End, then "Like Kabir" (don't tap Show video: it would show the stand-in camera) | **Live: a short video call before you match** / **Their video stays hidden until you choose** | "Want to see them before you chat? Live puts you on a short video call with someone who fits. Their video stays hidden until you say so." |
+| 6 | 0:33-0:40 | The card's "Photo verified"; then You, The blue tick: what it means, and "Get a gesture" (stop before the selfie) | **Blue tick = checked by a real person** | "A blue tick means our team checked their selfie against their photos." |
+| 7 | 0:40-0:49 | As the other person: open the like, tap Like ("It's a match!"); in the chat type "you're stupid", tap Send, the "Send it anyway?" nudge appears, tap Edit message; then the card's distance band; then the chat's ⋮ menu with Block and Report (don't tap them) | **Kind chats** / **Your area, never your exact location** / **Block and report: always free** | "A hurtful message? Kinaara asks you to think again. Others see only your area, never your exact spot. Block and report are always free." |
 | 8 | 0:49-0:54 | Privacy: switch on "Pause new introductions" | **Need a break? Pause any time.** | "Need a break? Pause, and come back when you're ready." |
 | 9 | 0:54-1:00 | The end card: the Kinaara logo on graphite, kinaara.online | **Free to join · 18+ · kinaara.online** / **Works in any phone's browser · Android app** | "Free to join, for adults eighteen and over. Try Kinaara at kinaara dot online." |
 
@@ -251,22 +251,45 @@ in scenes 1-2; the rest can stay in simple English, or I can write it fully in H
 
 ---
 
-## 5. Recording it: where I can help
+## 5. Recording it: the private demo copy (ready 2026-12-10)
 
-These are the things that will trip up the recording, and what I can do for each.
+A private copy of the app runs on the laptop only while we record: its own database, the current
+web app (named Kinaara, the live documents' version), and nothing shared with the live app or its
+members. Two demo profiles made with your two friends' photos (they agreed), under made-up names:
 
-1. **Use demo profiles on a private copy of the app, not the live one.** Demo accounts on the live beta would
-   appear in real members' daily introductions (people who don't exist, which the project's rules forbid), and
-   real members' profiles must never appear in an ad. I can start a private copy on the laptop, create 3-4 demo
-   profiles, approve their photos in the console, give one the blue tick and set their preferences so they're
-   introduced to each other. **I need from you:** photos for the demo profiles (your own, or friends who agree in
-   writing; no stock photos of people), and a time to do it. The laptop also runs the live beta, so the private
-   copy runs only while you record, then stops.
-2. **Record Live in the web app, not the Android app.** The Android app blacks out screenshots and screen recordings
-   during calls (that's its safety feature), so scene 5 would come out black. Two Chrome windows on the laptop, one per
-   demo account, at phone size; the private copy connects them directly.
-3. **Recording the phone:** Android's own Screen record tile works; or, with the phone plugged in, I can record with
-   `adb shell screenrecord`. Turn on Do Not Disturb first so no notification appears in the video.
-4. **Recording the laptop at phone size:** Chrome's device mode at 390 x 844, recorded with the Snipping Tool's screen
-   recording (Windows + Shift + R).
-5. **The nudge in scene 7** appears for words on the app's list, such as "stupid" or "bewakoof".
+- **Ananya, 25** (Saket, Delhi), looking for marriage; two prompts.
+- **Kabir, 27** (Connaught Place, Delhi), looking for marriage; two prompts; the blue tick. His tick
+  was set directly in the private copy (no selfie was checked): it shows what the tick looks like,
+  and the "Demo profiles" caption covers it.
+
+Each sees the other on Today ("5 to 15 km away"). Every scene was run once in a dry run (welcome,
+Today, a like with a note, Likes, the match, the chat's nudge, the menu, pause, Live with the video
+hidden), then everything was reset.
+
+**To record:**
+
+1. Tell me you're ready, so I can check the copy is still running.
+2. Double-click `C:\Users\Asus\kinaara-demo-video\open-recording-windows.cmd`: three phone-shaped
+   windows open, already signed in (left: signed out; middle: Ananya; right: Kabir).
+3. Record one window at a time with the Snipping Tool's screen recording (Windows + Shift + R,
+   drag around the window, sound off). Suggested order:
+   - left: scenes 1-2;
+   - middle (Ananya): Today's card (3), open it, note and Like (4), then You, Privacy, Pause and
+     back off (8), then You, The blue tick, Get a gesture (6);
+   - right (Kabir): Likes with her note (4), open it, Like, "It's a match!", then the chat: the
+     nudge and the ⋮ menu (7);
+   - middle and right together: Live (5): both I agree and Start; record the middle window.
+4. A take went wrong? Tell me "reset the demo": the likes, the match, the chat and Live go back to
+   the start (free calls and the Live rules included).
+
+**What to know:**
+
+- The windows are about 430 x 765 on this screen, so the clips are about half the Reel's
+  1080 x 1920 and look a little soft when enlarged. For sharper clips, I can capture the scenes
+  myself at 1080 x 1920 with the same steps (no pointer shows; you then edit them in Clipchamp,
+  free in Windows 11, or on your phone).
+- Live uses Chrome's stand-in camera, so nobody at the laptop appears and the two windows don't
+  fight over the webcam; your own small preview stays black. Don't tap Show video.
+- The nudge appears for words on the app's list, such as "stupid" or "bewakoof".
+- When we're done, I stop the copy (it uses memory the live beta needs) and delete the demo
+  profiles, their photos and the passwords if you want.
