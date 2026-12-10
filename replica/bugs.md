@@ -204,7 +204,7 @@ Expected: the photo is uploaded in a few seconds (waiting for review).
 Actual: 4 of 5 uploads failed: a 400 after 24 s, then 422s after 22, 60 and 15 s; one worked in 2.4 s.
 Evidence: the API's access log (`/v1/me/photos`, 2026-12-04 16:46-16:50 UTC). The server takes at most 10 MB and 40 megapixels and keeps 1080 px; the picker sent the original file (`quality: 1`).
 Suspected cause: full-size phone photos. A Pixel 8 Pro's 50 MP mode is over 40 megapixels, and a motion photo (its video inside) or an Ultra HDR JPEG can pass 10 MB. The 400 was most likely a long multipart body that arrived broken. The 422s' codes aren't logged, so which limit each one hit isn't known.
-Status: fixed in code (D189): photos and selfies are shrunk to a 1600 px JPEG on the device first. To check on the phone with a real large photo.
+Status: fixed (D189) and released (D190, 2026-12-10): photos and selfies are shrunk to a 1600 px JPEG on the device first. On the owner's Pixel (APK 0.1.34) two camera photos uploaded in 0.70 s and 0.32 s, upright.
 
 ## To check
 
