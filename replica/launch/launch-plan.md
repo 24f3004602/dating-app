@@ -140,6 +140,18 @@ matches rarer for everyone.
   publisher ID; AdMob's blocking controls set to block dating, matrimonial and adult categories and
   competitors; and testers told before ads start for them (the notice changed on 2026-11-20).
 - Revenue from ads will be small at this size; Plus is the main line.
+- **Read 2026-12-10 (the owner: "how will i earn money using ads"):** besides Google Play, AdMob
+  links apps listed on the Amazon Appstore, OPPO App Market, Samsung Galaxy Store, VIVO App Store
+  and Xiaomi GetApps; apps only in unsupported stores (or only on our website) get limited serving
+  (AdMob Help 10037806). Samsung is free but, per its developer relations on its forum, Android apps
+  need a registered business with a D-U-N-S number; Xiaomi GetApps is reportedly free for
+  individuals with a government ID (third-party guides; Xiaomi's terms and its rules for dating
+  apps not yet read). Payment: once finalised earnings pass US$100, by international wire to an
+  Indian bank account (AdMob Help 2772208, 3372975). **Estimate:** India's eCPMs as reported by
+  third parties (banners about US$0.10-0.50, full-screen about US$1, all lower for
+  non-personalised ads, roughly 20-40%), at 6 banner and 2 full-screen views a day, come to about
+  ₹5-10 a month per daily active free Android member (₹93 to the dollar): ₹500-1,000 a month at
+  100, ₹5,000-10,000 at 1,000. One ₹299 Plus pass equals a month of ads from about 30-60 of them.
 
 ## 6. What the launch costs (payment chart)
 
