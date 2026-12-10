@@ -1,0 +1,272 @@
+# Kinaara: the marketing video plan
+
+Written 2026-12-10 for the owner's request: list what members can use, pick the five strongest features, compare
+three similar apps, and write a 60-second video script. No code was changed.
+
+**The blanks, filled in:**
+
+- **Target users:** single adults aged 22 to 34 in Indian cities, starting with Delhi NCR, who want something
+  serious (marriage or a long-term relationship) and are tired of swiping. This is the launch plan's audience
+  (`replica/launch/launch-plan.md`, section 2); the app now covers all of India.
+- **Platform:** Instagram Reels (9:16, 60 seconds). Instagram is the launch plan's first channel, and it's free.
+- **Competitors:** Hinge and Bumble (the closest in idea: serious dating, prompts, verification, safety) and Aisle
+  (an Indian app for people who want to marry).
+
+**How the feature list was made:** from the app's screens (`apps/mobile/app`), all of its words (`apps/mobile/src/i18n/en.ts`),
+the server's settings (`apps/api/app/config.py`), the website's pages, the feature matrix (`replica/features.csv`)
+and the progress log. That means every screen and setting, not every line of every file.
+
+---
+
+## 1. What a member can use today
+
+"Partly built" means a member can use it, but something is missing. Everything listed works in the web app
+(app.kinaara.online) and the Android app unless it says otherwise.
+
+### Getting in
+
+- **Sign up with email:** enter your email, type the one-time code we send, and give your birth date (18+ only).
+- **Sign in with Google:** one tap with your Google account instead of a password. *Partly built: it works in the
+  Android app; a real sign-in on the web app hasn't been tested yet.*
+- **Stay signed in on the web:** or untick "Keep me signed in" on a shared computer.
+- **Forgot your password:** reset it with a code sent to your email.
+- **Two-step sign-in (optional):** a code from an authenticator app as well as your password, with recovery codes.
+- **Sign out everywhere:** ends your sessions on every device at once.
+- **App tour:** a short guided tour for new members, shown on screen and read aloud.
+- **Use it on any phone:** the web app runs in any browser and can be added to the home screen; the Android app
+  downloads from kinaara.online/android. *Partly built: the Android app isn't on Google Play and doesn't update
+  itself, and there's no iPhone app (iPhone users use the web app).*
+
+### Your profile
+
+- **The basics:** name, age (from your birth date), gender, who you're interested in, and a short bio.
+- **What you want (required):** marriage, a long-term relationship, or "something serious, still figuring it out".
+  It decides who you're introduced to.
+- **Prompts:** answer up to 3 questions from a list of 12, so people see your personality.
+- **Photos:** 2 to 6, reorder or delete any time; our team checks each one before anyone else sees it; big photos
+  shrink on your phone so they upload in seconds.
+- **Your area:** tap one of 10 popular cities or search any of 3,697 towns across India. Others see only your area
+  and a distance band like "5 to 15 km away", never your exact location.
+- **LGBTQ+ labels (optional):** up to 3 from a fixed list, shown on your profile.
+- **Blue tick:** take a selfie making the gesture we ask for; our team compares it with your photos and adds the tick.
+- **Honest labels:** your profile says "Age declared", "Email verified" or "Identity not checked", never more than
+  we actually checked.
+
+### Meeting people
+
+- **Preferences:** choose an age range and how far: within a distance, or anywhere in India.
+- **Today's introductions:** up to 15 people a day who want what you want and fit your preferences, and whose
+  preferences fit you too; nearer people first; the screen says when your next set arrives.
+- **Like or pass:** a like can carry a short note (up to 150 characters) saying what caught your eye. *Partly built:
+  the note can't point to a particular photo or prompt yet.*
+- **10 likes a day, the same for everyone:** nobody can buy more.
+- **Likes:** see everyone who liked you, with their note, for free.
+- **It's a match:** when you both say yes, a chat opens.
+- **Matches:** your matches, with new-message counts and "Your turn" where they're waiting for you.
+- **A fair inbox:** your likes pause while 5 people are waiting for your reply; reply and they come back.
+
+### Chat
+
+- **Messages:** one-to-one chat in real time, with your history on every device. (The app tells members that
+  messages aren't end-to-end encrypted.)
+- **A kind nudge:** before you send something hurtful, the app asks "Send it anyway?"
+- **Scam tip:** when a message mentions money or payments, the person receiving it sees a safety tip (never send
+  money, never share an OTP or UPI PIN).
+
+### Live video calls
+
+- **Live:** a short video call with someone new whose preferences fit yours both ways; like each other after the
+  call and it's a match.
+- **Free calls:** your first 5 calls are free, up to a minute each; with Plus, calls last up to 10 minutes when both
+  people have it.
+- **Their video stays hidden** until you choose to show it.
+- **Controls:** mute, camera off, end, or report (a report ends the call at once).
+- **LGBTQ+ space:** members with an LGBTQ+ label can choose to meet only others who chose it.
+- **Privacy on calls:** calls go through a relay, so the other person never gets your IP address; calls aren't recorded.
+- **Nudity check:** in calls with strangers, the other person's app covers nudity on screen and warns the sender;
+  if it happens again, Live pauses for them and our team decides. *Partly built: in tests it caught about half of
+  real cases (15 of 27); a person always makes the decision.*
+- **No screenshots of calls on Android:** screenshots and screen recordings of a call come out black.
+
+### Kinaara Plus
+
+- **Plus:** ₹299 for 30 days, paid by UPI, never renews by itself; it brings Live calls after the free ones and
+  longer calls. It never changes who sees you or how many likes you get. *Partly built: UPI only, and a person
+  confirms each payment (usually within a day); no card payments or in-app purchase.*
+
+### Safety
+
+- **Block:** you won't see each other anywhere again; unblock from your list.
+- **Unmatch:** end a match; neither of you can message the other.
+- **Report:** report a profile, a photo or a message, and follow its status ("Being reviewed", "Action taken").
+- **Photo hold:** a report of a sexual or impersonating photo hides that photo at once until our team decides.
+- **Safety guide:** advice for chats, money, video calls and meeting in person, with India's helplines (112, 181,
+  1930, 14416) one tap from your dialler.
+- **Notices from our team:** warnings, changes to the terms, and a rules reminder every 3 months.
+
+### Privacy and control
+
+- **Who can see me:** anyone you might be introduced to, or only people you've liked.
+- **Pause:** stop new introductions for a while; your chats keep working.
+- **Delete account:** hidden and signed out straight away, everything deleted after 7 days (change your mind
+  within 7 days and it's restored).
+- **Notification choices:** matches, messages, likes; they never show names or message text. *Partly built: phone
+  notifications aren't switched on yet, so nothing is delivered.*
+
+### The website (kinaara.online)
+
+- **Home page in English and Hindi**, leading to the web app.
+- **Android download page**, with the file's checksum.
+- **Complaints page:** how to complain, and who the grievance officer is.
+- **Delete-account page:** how to delete without the app.
+- **Terms and privacy notice:** each starts with what changed.
+- **Safety guide page:** *built, not live yet; it waits for your review of its Hindi lines.*
+
+### Not built (keep out of the video)
+
+Photos or voice notes in chat, video calls between matches, undoing a pass, Hindi inside the app, phone
+notifications, an iPhone app, Google Play, travel mode, ID verification, and ads (built but switched off).
+
+---
+
+## 2. The five strongest features for the video
+
+| # | Feature | Why it's strong |
+| --- | --- | --- |
+| 1 | **Today's introductions:** a short daily set matched on what you want, both ways | It is the promise in one picture: "fewer, better introductions" answers "tired of swiping?". Bumble sells unlimited swipes with Premium; Kinaara gives everyone a short set chosen for fit. |
+| 2 | **See who liked you, free, and 10 likes a day for everyone** | The clearest difference you can prove on screen. Hinge shows free members one like at a time, and Bumble needs Premium to see everyone who liked you (section 3). Simple, true and easy to understand in two seconds. |
+| 3 | **Live: a short video call with their video hidden until you choose** | The most visual feature, and unusual: Bumble's calls are only with matches, Hinge's in-app calls aren't confirmed, and I found nothing showing any of the three putting you on a call with someone new who fits. "Hidden until you choose" shows safety and control together. |
+| 4 | **The blue tick, checked by a real person** | Fake profiles are the top worry for dating in India (`replica/feedback.md`, H2). A selfie with a gesture checked against the photos makes "real people" visible. |
+| 5 | **Safety and privacy, all free:** your area never your exact location, the hurtful-message nudge, block and report | Shows the app is safe for women in particular, which the launch needs (the plan wants 40% women among the first members). A quick montage covers several tools in a few seconds. |
+
+**For the ending, not one of the five:** it works in any phone's browser with nothing to install. Bumble shut its web
+version in 2026 and Hinge is app-only (section 3), so "Try it at kinaara.online" is a real advantage and the
+natural call to action, especially for iPhone users.
+
+---
+
+## 3. Kinaara compared with Hinge, Bumble and Aisle
+
+Read on 2026-12-10. Hinge's and Bumble's help pages refuse automated downloads (HTTP 403), so their claims come
+from a web search's reading of those official pages, each linked below. App Store prices vary with plan length
+and platform and may be out of date: check inside the apps before quoting any price in public. **Never name
+these apps in the video, captions or ads** (the launch plan's rule: store and trademark rules).
+
+| Feature | Kinaara | Hinge | Bumble | Aisle |
+| --- | --- | --- | --- | --- |
+| Free to join | Yes | Yes [S2] | Yes [S13] | Yes, free to download [S20] |
+| Likes on the free plan | 10 a day, the same for everyone; can't be bought | A daily limit; unlimited with Hinge+ or HingeX [S1]. The number: not confirmed (an old Hinge page said 8) | Limited; unlimited swipes come with Premium [S15]. The number: not confirmed | Limited; unlimited likes come with Aisle Plus [S19]. The number: not confirmed |
+| See who liked you | Everyone, with their note, free | Free members see one at a time; all at once with Hinge+ or HingeX [S1] | Premium needed to see everyone who liked you [S12] | Mostly paid, by its store listing and reviews [S20]; current plans: not confirmed |
+| Relationship intention | Required, and matched both ways | not confirmed | not confirmed | Built for people who want to marry ("date-to-marry") [S19] |
+| A short daily set instead of endless swiping | Up to 15 people a day | not confirmed | No: unlimited swipes are sold with Premium [S15] | not confirmed |
+| Profile prompts | Up to 3 from 12 | Yes [S6] | not confirmed | not confirmed |
+| Video calls | Live: short calls with new people who fit; 5 free (1 minute), longer with Plus; no calls between matches yet | In-app calls: not confirmed (its safety pages talk about calls "off Hinge") [S7] | Free video and voice calls with matches [S14] | not confirmed |
+| Photo verification | Blue tick: a selfie with a gesture, checked by our team | Video selfie with a liveness check; a Face Check scan required for new members [S3][S4] | A real-time selfie in a random pose; a blue badge [S14] | "2-step verification" of every profile [S19]; how it works: not confirmed |
+| Ways to start a conversation | A like with an optional note | Likes; 1 free Rose a week [S1] | In matches between a woman and a man, women go first or set an Opening Move [S18]; SuperSwipes [S15] | Invites, limited in number [S19] |
+| Limit on chats waiting for your reply | Likes pause at 5 | Your Turn Limits [S5] | not confirmed | not confirmed |
+| Pause your profile | Yes | not confirmed | Snooze [S14] | not confirmed |
+| Hurtful messages | "Send it anyway?" before sending | Hidden Words filters messages you receive [S11] | not confirmed | not confirmed |
+| Exact location hidden | Area and a distance band only | not confirmed | not confirmed | not confirmed |
+| Works in a web browser | Yes, and installs to the home screen | App only (iOS and Android) [S8] | Web version shut down in 2026 [S16] | not confirmed |
+| In app stores | No: the web app, and an APK from the website | Apple App Store [S9] | Apple App Store [S17] | App Store and Google Play [S19][S20] |
+| LGBTQ+ | Optional labels, and an LGBTQ+ space in Live | not confirmed | not confirmed | not confirmed |
+| Paid plan in India | Plus: ₹299 for 30 days by UPI, no auto-renewal | The India App Store lists Hinge+ at ₹499-₹899 and HingeX at ₹749-₹2,499, lengths not shown [S9]; press reports ₹1,199 and ₹1,499 a month [S10]; the monthly price: not confirmed | India App Store: Premium ₹279-₹399 for 7 days, ₹799 for 1 month; Boost ₹149; Premium Plus ₹599 for 7 days [S17] | India App Store: Premium ₹249-₹899, lengths not shown; 1 Boost ₹499 [S19]; ₹799 a month per a review site [S21], not confirmed |
+| How many people use it | A beta with few members | India is Hinge's second-largest market by downloads [S10] | India numbers: not confirmed | Claims 2.2 million+ "success stories" (its own claim) [S19] |
+
+### Where they are better than Kinaara
+
+- **Many more people.** India is Hinge's second-largest market [S10]. A dating app is only as good as the people
+  near you, and Kinaara is a small beta. This is the biggest gap, and the reason for the video.
+- **In the app stores, with automatic updates and iPhone apps** [S9][S17][S19][S20]. Kinaara's Android app is
+  installed by hand, and iPhone users have the web app only.
+- **Instant, automatic verification.** Hinge's video selfie with a liveness check and Bumble's real-time selfie
+  [S3][S4][S14] work by themselves; Kinaara's blue tick waits for a person on our team.
+- **Calls with your matches.** Bumble has free video and voice calls between matches [S14]; Kinaara's calls are only
+  with new people in Live.
+- **More ways to stand out:** Hinge's Roses and a free undo of one skip a day [S1], Bumble's Opening Moves and
+  SuperSwipes [S15][S18]. Kinaara has a like with a note, and no undo.
+- **Filtering what you receive:** Hinge's Hidden Words [S11]. Kinaara nudges the sender instead.
+- **Kinaara's own gaps** (no source needed): no phone notifications yet, the app is in English only (the website
+  has Hindi), and no photos or voice notes in chat.
+
+### Sources (read 2026-12-10 unless marked)
+
+- [S1] Hinge Help, "Subscription and Purchase Benefits": https://help.hinge.co/hc/en-us/articles/38014282744595-Subscription-and-Purchase-Benefits
+- [S2] Hinge Help, "Is Hinge free?": https://help.hinge.co/hc/en-us/articles/360010947994-Is-Hinge-free
+- [S3] Hinge Help, "What is Selfie Verification?": https://help.hinge.co/hc/en-us/articles/10303221435539-What-is-Selfie-Verification
+- [S4] Hinge Help, "Face Check Scan": https://help.hinge.co/hc/en-us/articles/45715796564243-Face-Check-Scan
+- [S5] Hinge Help, "What is Your Turn Limits": https://help.hinge.co/hc/en-us/articles/31662181659027-What-is-Your-Turn-Limits (read for `replica/recon.md`, November 2026)
+- [S6] Hinge Help, "How Prompt Feedback Works": https://help.hinge.co/hc/en-us/articles/30558825479315-How-Prompt-Feedback-Works (read for `replica/recon.md`, November 2026)
+- [S7] Hinge Help, "Safe Dating Advice": https://help.hinge.co/hc/en-us/articles/360007194774-Safe-Dating-Advice
+- [S8] Hinge Help, "What is Hinge?": https://help.hinge.co/hc/en-us/articles/26845979318803-What-is-Hinge
+- [S9] Hinge on the App Store (India): https://apps.apple.com/in/app/hinge-dating-app-meet-date/id595287172
+- [S10] Global Dating Insights, "India Becomes Hinge's Second-Largest Market": https://www.globaldatinginsights.com/from-the-web/hinge-india-second-largest-market/
+- [S11] Hinge press, "Hidden Words": https://hinge.co/press/hidden-words (read for `replica/recon.md`, November 2026)
+- [S12] Bumble Support, "Viewing who's liked you": https://support.bumble.com/hc/en-us/articles/28423161699485-Viewing-who-s-liked-you
+- [S13] Bumble Help, "Is Bumble free to use?": https://bumble.com/en-us/help/do-i-have-to-pay-for-bumble-or-is-it-free-2
+- [S14] Bumble Support, "Our safety features": https://support.bumble.com/hc/en-us/articles/28537051467293-Our-safety-features
+- [S15] Bumble, "Bumble Premium and Premium+": https://bumble.com/en-us/the-buzz/bumble-premium
+- [S16] Bumble Support, "An update on Bumble web": https://support.bumble.com/hc/en-us/articles/30996192802973-An-update-on-Bumble-web
+- [S17] Bumble on the App Store (India): https://apps.apple.com/in/app/bumble-dating-app-meet-people/id930441707
+- [S18] Bumble press release, "Bumble Gives Women More Choice to Make the First Move" (2024-04-30): https://www.businesswire.com/news/home/20240430323928/en/Bumble-Gives-Women-More-Choice-to-Make-the-First-Move
+- [S19] Aisle on the App Store (India): https://apps.apple.com/in/app/aisle-indian-dating-app/id1001481078
+- [S20] Aisle on Google Play: https://play.google.com/store/apps/details?id=com.aisle.app&hl=en_US
+- [S21] DatingThings, "Aisle App Review" (a third-party review): https://datingthings.com/aisle-app-review/
+
+---
+
+## 4. The 60-second Instagram Reel script
+
+About 135 words of voiceover, a calm pace. Every claim below is something the app really does today.
+
+| # | Time | What to screen-record | On-screen text | Voiceover |
+| --- | --- | --- | --- | --- |
+| 1 | 0:00-0:03 | The welcome screen's route map: the two lines moving toward each other | **Tired of endless swiping?** | "Tired of swiping through endless profiles?" |
+| 2 | 0:03-0:07 | The welcome screen: "Fewer, better introductions", then a tap on "Create an account" | **Kinaara: fewer, better introductions** | "This is Kinaara. Fewer people. The right people." |
+| 3 | 0:07-0:15 | Edit profile: tap "Marriage" under what you want; then the Today tab, scrolling a demo card (name, age, intention, area, "5 to 15 km away") | **Say what you want. Meet people who want the same.** | "Choose what you want: marriage, or something long-term. Every day, you get a short list of people who want the same." |
+| 4 | 0:15-0:23 | On a card: Like, type a note, send ("Liked. 9 likes left today."); then the Likes tab with a like and its note | **10 likes a day. The same for everyone. See who liked you, free.** | "Everyone gets ten likes a day. Nobody can buy more. And you can see who liked you, for free." |
+| 5 | 0:23-0:33 | Live in the web app: the rules card, Start, "Looking for someone…", the call with the other video hidden, a tap to show it, then Like after the call | **Live: a short video call before you match** / **Their video stays hidden until you choose** | "Want to see them before you chat? Live puts you on a short video call with someone who fits. Their video stays hidden until you say so." |
+| 6 | 0:33-0:40 | The blue tick screen (the gesture to copy), then a profile with "Photo verified" | **Blue tick = checked by a real person** | "A blue tick means our team checked their selfie against their photos." |
+| 7 | 0:40-0:49 | A chat: type "you're stupid", the "Send it anyway?" nudge appears, tap Edit message; then a card's distance band; then More options with Block and Report | **Kind chats** / **Your area, never your exact location** / **Block and report: always free** | "A hurtful message? Kinaara asks you to think again. Others see only your area, never your exact spot. Block and report are always free." |
+| 8 | 0:49-0:54 | Privacy: switch on "Pause new introductions" | **Need a break? Pause any time.** | "Need a break? Pause, and come back when you're ready." |
+| 9 | 0:54-1:00 | The end card: the Kinaara logo on graphite, kinaara.online | **Free to join · 18+ · kinaara.online** / **Works in any phone's browser · Android app** | "Free to join, for adults eighteen and over. Try Kinaara at kinaara dot online." |
+
+**In every scene that shows a profile,** add a small caption: "Demo profiles". It's honest, and it tells viewers
+these aren't real members.
+
+**A Hinglish version** (the first Reel had one): hook "Swipe karte karte thak gaye?" and the line "Kam log. Sahi log."
+in scenes 1-2; the rest can stay in simple English, or I can write it fully in Hinglish.
+
+### Making it
+
+- **Format:** 1080 x 1920, 30 fps, MP4. Record each scene a little longer than needed and trim.
+- **Safe area:** keep on-screen text out of the top 250 px and the bottom 380 px (Instagram's buttons and caption)
+  and away from the right edge.
+- **Captions:** burn the voiceover in as subtitles too; many people watch muted.
+- **Music:** pick it from Instagram's own library when posting (licensed for Reels).
+- **Editing:** Instagram's own Reels editor or any free phone editor is enough.
+- **Never in the video:** other apps' names; real members or their photos; numbers we don't have (members,
+  matches, ratings, "trusted by"); stock photos of people or couples (their licences forbid dating ads, D099);
+  countdowns or "hurry" offers.
+
+---
+
+## 5. Recording it: where I can help
+
+These are the things that will trip up the recording, and what I can do for each.
+
+1. **Use demo profiles on a private copy of the app, not the live one.** Demo accounts on the live beta would
+   appear in real members' daily introductions (people who don't exist, which the project's rules forbid), and
+   real members' profiles must never appear in an ad. I can start a private copy on the laptop, create 3-4 demo
+   profiles, approve their photos in the console, give one the blue tick and set their preferences so they're
+   introduced to each other. **I need from you:** photos for the demo profiles (your own, or friends who agree in
+   writing; no stock photos of people), and a time to do it. The laptop also runs the live beta, so the private
+   copy runs only while you record, then stops.
+2. **Record Live in the web app, not the Android app.** The Android app blacks out screenshots and screen recordings
+   during calls (that's its safety feature), so scene 5 would come out black. Two Chrome windows on the laptop, one per
+   demo account, at phone size; the private copy connects them directly.
+3. **Recording the phone:** Android's own Screen record tile works; or, with the phone plugged in, I can record with
+   `adb shell screenrecord`. Turn on Do Not Disturb first so no notification appears in the video.
+4. **Recording the laptop at phone size:** Chrome's device mode at 390 x 844, recorded with the Snipping Tool's screen
+   recording (Windows + Shift + R).
+5. **The nudge in scene 7** appears for words on the app's list, such as "stupid" or "bewakoof".
