@@ -69,13 +69,13 @@ emails a day for free. The work that grows with members is human:
 | item | cost | needed? |
 | --- | --- | --- |
 | Domain (first year) | ₹99 | paid |
-| Google Play developer account | ₹2,325 (US$25) | yes, now |
+| ~~Google Play developer account~~ | ₹2,325 (US$25) | not needed: Android stopped (D197) |
 | A lawyer's review of the terms and privacy notice (the brief is ready: `lawyer-brief.md`) | ₹10,000-25,000; plan ₹20,000 | yes, before the public launch |
 | Moving to the friend's server | ₹0 (the owner with the AI assistant) | yes, before the public launch |
 | A UPS for that server, if it has none | ₹3,000-5,000 (**estimate**) | if missing |
 | Trademark "Kinaara", filed online as an individual | ₹4,500 a class; classes 45 (dating services) and 9 (the app): ₹9,000 | recommended; someone else could file first |
-| Contingency, 20% | about ₹7,000 | yes |
-| **Total** | **about ₹42,000**; the bare minimum (Play and an online-platform review) about ₹12,000-15,000 | |
+| Contingency, 20% | about ₹6,500 | yes |
+| **Total** | **about ₹40,000**; the bare minimum (an online-platform review) about ₹10,000-13,000 | |
 
 The app's development itself needs no new money: it is built.
 
@@ -165,7 +165,7 @@ will say which. Laptops for engineers: about ₹40,000-60,000 each (**estimate**
 | about 300 emails a day | Amazon SES (adapter to build) | ₹100-500 a month | |
 | the friend's server falls short | a VPS in Mumbai | ₹1,116-2,232 a month | |
 | photos slow the server | photos in Cloudflare R2 (adapter to build) | free to 10 GB, then $0.015 a GB | |
-| about 50 Plus passes a month | Play Billing in the Play app and Razorpay on the web, so payments stop needing a person | 15% and 2% of those sales | |
+| about 50 Plus passes a month | a payment gateway on the web, so payments stop needing a person (Razorpay's India terms list matchmaking websites among prohibited businesses, D197: ask gateways first) | about 2% of those sales | |
 | members ask for iPhone | the iPhone app | US$99 (₹9,207) a year | the developer retainer grows |
 | around 5,000 daily members | a separate managed database and two app servers (`deploy.md`, staging plan) | ₹5,000-15,000 a month (**estimate**) | full-time trust and safety |
 | 10,000+ members | the stage 3 team and infrastructure | section 4 | section 5 |
@@ -186,7 +186,7 @@ and, later, people.
 | **C. Stage 3, a funded team for a year** | **₹35-82 lakh** (a seed round) |
 
 **The plan:**
-1. **Now:** put aside about ₹1-1.5 lakh (A). Open the Play account, finish 27d-27f, run the closed test with 12 or more testers for 14 days, have the lawyer review the documents, move to the friend's server, then Play production.
+1. **Now:** put aside about ₹1-1.5 lakh (A). Grow on the web app (D197: Play and the Android app stopped), have the lawyer review the documents, and move to the friend's server.
 2. **Milestones in 3-6 months, before spending on people:** 1,000 verified members in Delhi NCR with at least 40% women; members still active after 30 days; reports handled within 24 hours; at least 50 Plus passes a month.
 3. **Then raise B (₹10-12 lakh):** friends and family or angels; or register a company (a private limited company if you will raise money), get DPIIT recognition (free) and apply through incubators to the Startup India Seed Fund Scheme: a grant of up to ₹20 lakh for product trials, debt up to ₹50 lakh for market entry (individuals can't apply; the company must be under 2 years old).
 4. **C only with growth that holds** (the launch plan's phase 3).
@@ -209,9 +209,9 @@ for Play or for verifying a developer whose app is installed outside Play. Free 
 Given up at ₹0: Play's reach, trust and automatic updates; ads (AdMob needs the app public on a
 supported store); the lawyer's review (a lawyer friend or a law school's legal aid clinic may help
 for free; get one before charging money at scale); the trademark (the IP India search is free);
-and the AI assistant's subscription (Claude's free plan has no Claude Code). **Suggested:** launch
-free on the web app and the APK, and pay the ₹2,325 for Play from the first 8 Plus passes, before
-January 2027.
+and the AI assistant's subscription (Claude's free plan has no Claude Code). **The owner's choice
+(2026-12-11, D197):** the web app only, earning through the UPI pass; Play, in-app ads and new APKs
+stopped (APK 0.1.34 stays for the testers who have it).
 
 ## 9. Risks and their contingency
 
