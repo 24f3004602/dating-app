@@ -333,3 +333,25 @@ Windows' own media engine reads it as H.264 1080 x 1920, 30 fps, 60.00 s.
 script's voiceover lines in Instagram's editor; the words on screen already carry the message.
 Upload from instagram.com on the laptop, or copy the file to the phone first (USB or Google Drive;
 WhatsApp would shrink it).
+
+### Version 2: voiceover, captions and zooms (2026-12-10)
+
+`Desktop\Kinaara Reel clips\Kinaara-Reel-v2-voiceover.mp4`: 53.3 s, 1080 x 1920, 30 fps, H.264
+(yuv420p, BT.709) with AAC stereo sound at -14 LUFS (true peak -1.5 dB), 8.8 MB. The owner asked for
+Recordly, OpenCut, Kokoro, Remotion, HyperFrames and DaVinci Resolve, "the best ones for best results":
+
+| tool | used? | why |
+| --- | --- | --- |
+| Kokoro-82M (hexgrad, Apache-2.0) | yes: the voice | its best-graded voice, af_heart (A); run through kokoro-onnx (MIT) with hexgrad's misaki G2P, so no GPU or PyTorch runtime is needed; "Kinaara" is spelled out as kinˈɑɹɑ (ki-NAA-raa) |
+| Remotion 4.0.549 | yes: the edit and the render | React compositions rendered frame by frame in Chrome, with its own ffmpeg (H.264 and AAC); free for individuals and companies of up to 3 employees (a company licence beyond that) |
+| HyperFrames (HeyGen, Apache-2.0) | no | also HTML to MP4, but it needs a system FFmpeg this laptop doesn't have; Remotion does the same job |
+| Recordly (webadderallorg, AGPL-3.0) | its idea only | a desktop screen recorder with no way to apply effects to an existing video; its signature, zooming to the action, is rebuilt in Remotion |
+| OpenCut, DaVinci Resolve | no | editors operated on screen, which Claude can't drive; Resolve is also a multi-GB install for a stronger PC |
+
+Since Claude can't listen, whisper.cpp (base.en, MIT, through Remotion's installer) transcribed every
+line: all nine came back as written, apart from the made-up name (heard as "Kinara" or "Kenara").
+Its word timings drive the captions, which use the script's own words and light up as they are
+spoken. Each feature gets a station sign (Today, Likes, Live, Blue tick, Safety, Privacy), shots
+change on spoken words, and the end card's rings draw in and link. **Listen before posting**: the
+pace, the voice and how "Kinaara" sounds are for your ear. Other voices or a different pace take
+about 10 minutes to remake.
