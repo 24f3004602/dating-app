@@ -35,7 +35,8 @@ and the progress log. That means every screen and setting, not every line of eve
 - **App tour:** a short guided tour for new members, shown on screen and read aloud.
 - **Use it on any phone:** the web app runs in any browser and can be added to the home screen; the Android app
   downloads from kinaara.online/android. *Partly built: the Android app isn't on Google Play and doesn't update
-  itself, and there's no iPhone app (iPhone users use the web app).*
+  itself, and there's no iPhone app (iPhone users use the web app). Since 2026-12-11 the Android app is stopped
+  (D197): promote the web app only.*
 
 ### Your profile
 
@@ -355,3 +356,75 @@ spoken. Each feature gets a station sign (Today, Likes, Live, Blue tick, Safety,
 change on spoken words, and the end card's rings draw in and link. **Listen before posting**: the
 pace, the voice and how "Kinaara" sounds are for your ear. Other voices or a different pace take
 about 10 minutes to remake.
+
+---
+
+## 6. Posting the Reel, and YouTube (2026-12-11)
+
+The owner: "now post this video on instagram and also make video of 7-10 mins for youtube by making
+new channel with the attractive name for this app". Claude can't sign in to Instagram or Google (it
+never types or keeps the owner's passwords), so **posting, creating the channel and uploading are the
+owner's clicks**; everything to post is ready in `Desktop\Kinaara Reel clips`, with step-by-step
+notes. Since D197 (web only), nothing points to the Android app any more: the Reel's end card now
+says "Works in any phone's browser" without "Android app".
+
+### Instagram (`Instagram post` folder)
+
+`caption.txt` with an English caption (the voice is English), a Hinglish one, the comment to pin and
+the profile's bio. The Reel's end card is corrected in its source; the corrected file and a cover for
+the grid come with the renders below (version 2, `Kinaara-Reel-v2-voiceover.mp4`, is postable now
+if "· Android app" on its last card is acceptable).
+Music only from Instagram's library, low under the voice. No paid boost (Meta's permission for
+dating ads first), and never another app's name.
+
+### The YouTube channel (`YouTube` folder)
+
+- **Name: Kinaara Dating**, handle **@kinaara.app** (no channel there on 2026-12-11; `@kinaara` is a
+  music band's channel, so the bare name would be confused with it; `@kinaaradating` is the
+  fallback). The app's name, plus what it is, so people searching for a dating app find it; the
+  same handle is planned for Instagram (launch plan, section 4).
+- `channel-description.txt` and `how-to-upload.txt` are ready; the picture (800 x 800, the rings) and
+  the banner (2560 x 1440, everything inside the 1546 x 423 area all screens show) are designed
+  (`Stills.tsx`) and render with the tour.
+
+### The full tour: "Kinaara: the full app tour"
+
+7:47, 1920 x 1080, 30 fps, with English subtitles (`YouTube\Kinaara-full-tour.srt`), YouTube
+chapters, a thumbnail and the title, description and tags (`video-details.txt`). **Built and checked
+on 27 stills, not rendered yet (2026-12-11):** Claude Code's memory guard stopped the full render
+about 15% in, because the laptop ran critically low on memory (VS Code and Chrome open beside the
+beta); its leftover processes were then stopped too. The render (about 35 minutes), the corrected
+Reel, the thumbnail and the channel art run on the owner's go, best with VS Code and Chrome closed,
+in the foreground in parts of under 10 minutes (a background render is stopped when memory runs
+short).
+
+| chapter | starts | what it shows |
+| --- | --- | --- |
+| Why Kinaara | 0:00 | the problem, who it's for, what "Kinaara" means (the shore) |
+| Getting started | 0:37 | any phone's browser, sign-up (email, password, birth date, the code), home screen, the tour |
+| Your profile | 1:06 | what you want (required), photos checked by our team, prompts, area and distance bands, LGBTQ+ labels, honest labels |
+| Tips for your profile | 2:03 | clear recent photos, specific answers, a note about their profile |
+| Today | 2:30 | preferences, up to 15 people a day matched both ways, nearer first, no endless feed |
+| Likes | 2:56 | a note with a like, 10 a day for everyone, likes seen free, likes pause while 5 wait |
+| Matches and chat | 3:23 | "Your turn", the hurtful-message nudge, the money tip, not end-to-end encrypted |
+| Live video calls | 3:55 | matched both ways, video hidden until you choose, the controls, the relay, 5 free calls, the LGBTQ+ space, the nudity check (it won't catch everything) |
+| The blue tick | 4:44 | a selfie with a gesture, compared by our team, deleted after |
+| Safety | 5:00 | block, unmatch, private reports, photo holds, the guide and helplines |
+| Before your first date | 5:38 | the safety guide's advice: take your time, somewhere busy, tell a friend, your own way home, never send money |
+| Privacy and control | 6:16 | who can see me, pause, two-step sign-in, deletion (7 days to change your mind) |
+| What it costs | 6:47 | free, and Plus at ₹299 for 30 days by UPI, which never renews itself or sells likes |
+| Try Kinaara | 7:17 | kinaara.online, 18+, subscribe |
+
+**How it was made:** 13 more scenes filmed on the private demo copy (D193) at 1080 x 1920 (sign-up
+filled in but never sent, the tour, editing the profile, photos, preferences, a reply in the chat,
+the report form never sent, the safety guide, privacy, two-step sign-in, deletion, Plus), with the
+UPI pass switched on in the demo copy only and never filmed past "Pay"; 67 lines in the Reel's voice
+(Kokoro af_heart), each checked by whisper; the phone on the right pushes in to what's being said,
+and the chapter's points appear on the left as they're said, under a line of stops like the app's
+own. Every claim was checked against section 1 and the screens, and the screens corrected one:
+deletion keeps safety records, so the video says "your profile, photos and messages" are deleted,
+not "everything". The reply cap of 5 is the beta's setting (the default; not overridden).
+
+**Before uploading:** ask the two friends whether YouTube is fine too (they agreed to the Reel; this
+video shows their demo profiles as well), and answer YouTube's AI question "Yes" (the voice is
+synthetic). Not in it: music (YouTube Studio's Audio Library can add a free track) and Hindi.
