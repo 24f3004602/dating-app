@@ -113,7 +113,7 @@ async def send_reference(
         raise service.unavailable()
     await ctx.limiter.hit(passes.REFERENCE_LIMIT, str(auth.user.id))
     return await passes.send_reference(
-        db, upi, auth.user.id, payment_id, body.utr, brand=ctx.settings.brand_name, now=ctx.clock()
+        db, upi, auth.user.id, payment_id, body.utr, brand=ctx.settings.brand_name, now=ctx.clock(), jobs=ctx.jobs
     )
 
 

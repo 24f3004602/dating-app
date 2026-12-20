@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.config import Settings
 from app.modules.auth import service
 from app.modules.auth.models import CodePurpose
+from app.modules.billing import passes
 from app.modules.billing import service as billing
 from app.modules.media import service as media_service
 from app.modules.moderation import service as moderation
@@ -114,6 +115,8 @@ class JobRunner:
                     )
                 elif name == ALERT_URGENT:
                     await moderation.alert_urgent(s, self.settings, self.mail, now=self.clock())
+                elif name == passes.ALERT_PAYMENTS:
+                    await passes.alert_waiting(s, self.settings, self.mail, now=self.clock())
                 else:
                     raise AssertionError(f"unexpected job {name}")
             async with self.db() as s:

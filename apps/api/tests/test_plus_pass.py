@@ -30,7 +30,7 @@ from app.providers.ice import DirectIce
 from app.providers.payments import PassPrice, UpiPayee, UpiPayments
 from tests.chat import Db
 from tests.members import Member, add, make_member
-from tests.support import FrozenClock
+from tests.support import FrozenClock, JobRunner
 
 VPA = "kinaara.plus@example"
 PAYEE = "Kinaara Test"
@@ -328,3 +328,81 @@ async def test_staff_never_decide_their_own_and_records_outlive_the_account(
     clock.now = now + retention.PLUS_PAYMENT_RECORD + timedelta(minutes=1)
     async with db() as s:
         assert (await privacy.sweep(s, app.state.settings, clock()))["plus_payments"] == 2
+
+
+# --- the operator's alert (D200) ---------------------------------------------------------------
+
+ALERTS = "operator@example.test"
+
+
+@pytest.fixture
+def alerts(jobs: JobRunner) -> JobRunner:
+    """The job runner with MODERATION_ALERT_EMAIL set, as on a server."""
+    jobs.settings = jobs.settings.model_copy(update={"moderation_alert_email": ALERTS})
+    return jobs
+
+
+async def alert_jobs(jobs: JobRunner) -> int:
+    return sum(1 for _, name, _ in await jobs.pending() if name == passes.ALERT_PAYMENTS)
+
+
+async def test_a_reference_sent_tells_the_operator_without_naming_anyone(
+    app: FastAPI, client: AsyncClient, db: Db, *, clock: FrozenClock, now: datetime, upi: UpiPayments, alerts: JobRunner
+) -> None:
+    """PLUS-11: starting a payment isn't news; sending its reference queues one alert, with the count,
+    when the oldest was sent and the console's Payments page, and no name, reference, code or amount."""
+    asha = await make_member(db, app.state.storage, now, name="Asha")
+    p = await start(client, asha)
+    assert await alert_jobs(alerts) == 0
+    assert (await send(client, asha, p["id"])).status_code == 200
+    assert await alert_jobs(alerts) == 1
+
+    clock.now = now + timedelta(minutes=7)
+    assert await alerts.run() == 1
+    [mail] = alerts.mail_to(ALERTS)
+    site = alerts.settings.site_url
+    assert mail.subject == f"[{alerts.settings.brand_name}] 1 Plus payment to check"
+    assert f"Check them: {site}/admin/payments" in mail.text
+    assert "1 member has paid" in mail.text
+    assert "The oldest was sent on 19 Nov, 14:30 (India time), 7 minutes ago." in mail.text
+    shown = mail.subject + mail.text.replace(site, "")
+    for private in ("Asha", UTR, p["code"], "299", "@example", str(asha.id), VPA, PAYEE):
+        assert private not in shown, private
+
+
+async def test_one_alert_counts_every_payment_waiting_and_none_comes_for_what_is_decided(
+    app: FastAPI, client: AsyncClient, db: Db, *, clock: FrozenClock, now: datetime, upi: UpiPayments, alerts: JobRunner
+) -> None:
+    """PLUS-12: references close together share the alert waiting (its queueing lock) and it counts them
+    all when it runs; a refused reference queues nothing; payments decided before it runs send nothing;
+    without MODERATION_ALERT_EMAIL nothing is sent and the reference is still taken."""
+    asha = await make_member(db, app.state.storage, now)
+    ravi = await make_member(db, app.state.storage, now)
+    p, q = await start(client, asha), await start(client, ravi)
+    await send(client, asha, p["id"])
+    reused = await send(client, ravi, q["id"])  # Asha's reference
+    assert (reused.status_code, reused.json()["code"]) == (409, "reference_used")
+    clock.now = now + timedelta(hours=3)
+    assert (await send(client, ravi, q["id"], "612345678902")).status_code == 200
+    assert await alert_jobs(alerts) == 1
+    await alerts.run()
+    [mail] = alerts.mail_to(ALERTS)
+    assert mail.subject.endswith("] 2 Plus payments to check")
+    assert "2 members have paid" in mail.text
+    assert "14:30 (India time), 3 hours ago." in mail.text  # the oldest
+
+    lee = await make_member(db, app.state.storage, now)
+    r = await start(client, lee)
+    assert (await send(client, lee, r["id"], "612345678903")).status_code == 200
+    boss = await admin(app, db, clock.now)
+    for payment in (p, q, r):
+        assert (await decide(client, boss, payment["id"], "approve")).status_code == 200
+    assert await alerts.run() == 1
+    assert len(alerts.mail_to(ALERTS)) == 1  # all decided: nothing new to say
+
+    alerts.settings = alerts.settings.model_copy(update={"moderation_alert_email": None})
+    kim = await make_member(db, app.state.storage, now)
+    k = await start(client, kim)
+    assert (await send(client, kim, k["id"], "612345678904")).status_code == 200
+    assert await alerts.run() == 1
+    assert alerts.mail.outbox == [mail]

@@ -109,6 +109,7 @@ class Settings(BaseSettings):
     smtp_timeout_s: float = Field(default=15.0, gt=0, le=120)
     # Who hears at once about an urgent report (stage 28e, D157): a possible minor, sexual
     # content or impersonation, for the IT Rules' two-hour limit. Required on a server.
+    # Also told when a member sends a Plus payment's UPI reference to check (D200).
     moderation_alert_email: str | None = Field(default=None, max_length=254)
 
     # Invite-only sign-up (stage 18, D096): only emails on the invite list can

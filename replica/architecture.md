@@ -207,6 +207,8 @@ Who: **P** public, **M** signed-in member, **Mod** moderator, **Adm** admin.
 | `notify:check_receipts` | every 15 minutes | push receipts after 15 minutes; dead tokens and checked tickets removed; tickets older than a day removed |
 | `waitlist:send_confirmation` | on demand | makes a fresh confirmation token (only its SHA-256 is stored) and emails the confirm and leave links to `SITE_URL`; the argument is the entry's ID only |
 | `billing:cancel_for_deletion` | on demand | cancels a member's subscription at once when they ask to delete the account; retried while the provider is down |
+| `billing:alert_payments` | on demand | when a member sends a Plus payment's UPI reference: emails `MODERATION_ALERT_EMAIL` how many payments wait to be checked and when the oldest was sent, with the console's Payments page; one waits at a time (queueing lock); nothing once all are decided; no names, references or amounts (D200) |
+| `moderation:alert_urgent` | on demand | when an urgent report is made (a possible minor, sexual content, impersonation, or the nudity check's hold): emails `MODERATION_ALERT_EMAIL` the counts of those nobody has opened, by reason; one waits at a time; no names (D157) |
 
 ## Key mechanisms
 

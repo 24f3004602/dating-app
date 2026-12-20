@@ -25,16 +25,21 @@ from datetime import datetime, timedelta
 from urllib.parse import quote
 
 import segno
+from procrastinate.exceptions import AlreadyEnqueued
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
 from app.errors import ApiError
+from app.jobs import JobQueue
 from app.modules.accounts.models import User
 from app.modules.audit.service import record
+from app.modules.billing import emails
 from app.modules.billing.models import PlusPayment, PlusPaymentStatus, PlusRejectReason
 from app.modules.billing.schemas import PlusPaymentOut, StaffPlusPayment
 from app.modules.privacy import retention
+from app.providers.email import EmailSender
 from app.providers.payments import UpiPayments
 from app.ratelimit import Limit
 
@@ -46,6 +51,8 @@ CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to misread
 CODE_LENGTH = 8
 PENDING = (PlusPaymentStatus.open, PlusPaymentStatus.submitted)
 HELD = (PlusPaymentStatus.submitted, PlusPaymentStatus.approved)  # a reference these hold can't be sent again
+# The operator hears when a reference arrives (D200): members are told "usually within a day".
+ALERT_PAYMENTS = "billing:alert_payments"
 
 
 def new_code() -> str:
@@ -176,6 +183,16 @@ async def start(
     return _out(pending, provider, brand)
 
 
+async def queue_payment_alert(session: AsyncSession, jobs: JobQueue) -> None:
+    """One alert waits at a time (the task's queueing lock), and counts every payment waiting when it
+    runs. In a savepoint: the lock's refusal is a database error, and must not end the payment's."""
+    try:
+        async with session.begin_nested():
+            await jobs.defer(session, ALERT_PAYMENTS)
+    except AlreadyEnqueued:
+        pass
+
+
 async def send_reference(
     session: AsyncSession,
     provider: UpiPayments,
@@ -185,6 +202,7 @@ async def send_reference(
     *,
     brand: str,
     now: datetime,
+    jobs: JobQueue,
 ) -> PlusPaymentOut:
     p = (
         await session.execute(
@@ -213,8 +231,35 @@ async def send_reference(
         await session.rollback()
         raise ApiError(409, "reference_used", "That UPI reference has already been sent.") from exc
     record(session, "billing.plus_reference_sent", actor=user_id, target_type="user", target_id=user_id)
+    await queue_payment_alert(session, jobs)
     await session.commit()
     return _out(p, provider, brand)
+
+
+async def alert_waiting(session: AsyncSession, settings: Settings, sender: EmailSender, *, now: datetime) -> int:
+    """Email the operator how many payments wait to be checked (D200); 0 sends nothing, so payments
+    decided before the job runs need no email. Returns how many were counted."""
+    to = (settings.moderation_alert_email or "").strip()
+    count, oldest = (
+        await session.execute(
+            select(func.count(), func.min(PlusPayment.submitted_at)).where(
+                PlusPayment.status == PlusPaymentStatus.submitted
+            )
+        )
+    ).one()
+    if not to or not count or oldest is None:
+        return 0
+    message = emails.payments_waiting(
+        to,
+        brand=settings.brand_name,
+        site_url=settings.site_url,
+        count=int(count),
+        oldest=oldest,
+        now=now,
+        tz=settings.app_timezone,
+    )
+    await sender.send(message)
+    return int(count)
 
 
 # --- admins --------------------------------------------------------------------------
