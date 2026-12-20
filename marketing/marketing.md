@@ -430,3 +430,51 @@ not "everything". The reply cap of 5 is the beta's setting (the default; not ove
 **Before uploading:** ask the two friends whether YouTube is fine too (they agreed to the Reel; this
 video shows their demo profiles as well), and answer YouTube's AI question "Yes" (the voice is
 synthetic). Not in it: music (YouTube Studio's Audio Library can add a free track) and Hindi.
+
+---
+
+## 7. The sales Reel and the 10-minute sales film, edited in DaVinci Resolve (2026-12-20)
+
+The owner: "make video now using davinci one for reel and another for youtube video. reel of 1 minute
+with voice and video of 10 minute with voice. the reel should be for marketing and video of marketing
+plus features. So become a sales executive and best video editor to make attractive video so that
+person can use and buy from this app". Both are in `Desktop\Kinaara Reel clips`, with posting notes:
+`Instagram post\Sales Reel (DaVinci)` and `YouTube\Sales film (DaVinci)`; the Resolve project is
+"Kinaara Marketing" (its backup and a README in `DaVinci project`).
+
+| | the sales Reel | the sales film |
+| --- | --- | --- |
+| file | `Kinaara-Sales-Reel-60s.mp4` | `Kinaara-Sales-Film-10min.mp4` |
+| length, size | 58.1 s, 1080 x 1920 | 9:59, 1920 x 1080, 20 chapters |
+| voice | 10 lines (Kokoro af_heart, as before) | 92 lines |
+| music | none in the file: Instagram's library when posting | original, generated here, ducked 10 dB under the voice |
+| loudness | -14.0 LUFS | -14.1 LUFS |
+| extras | `cover.jpg` ("Meet Kinaara."), caption, pinned comment | thumbnail ("Fewer swipes. Better dates." / "Is Plus worth it?"), title, description with chapters, tags, subtitles |
+
+**The pitch, honestly.** A sales film that only says what the app does today (checked against the
+beta's settings: up to 15 introductions a day, 10 likes, 5 free one-minute Live calls, Plus at ₹299
+for 30 days with calls up to 10 minutes, no auto-renewal). It runs: the problem, three promises, how it
+works, a day on Kinaara told as a story, how it differs from "many apps" (no app named), trust and
+safety, privacy, a first-week plan, then Plus: what it adds, about ₹10 a day, and honest advice ("if you
+mostly chat, the free version is all you need; if one minute always feels too short, Plus is made for
+you"), how to buy it from the You tab (filmed on the demo copy with D199's row; never past "Pay"), quick
+answers and the call to action. No invented offers, numbers of members or testimonials. Whisper heard
+all 102 lines as written (the only differences were its spellings: "3,700", "LGBTQ+", "U-Tab").
+
+**How it was made.** The motion graphics (phone push-ins, headlines, captions, chapter line) come from
+the Remotion engines of the earlier Reel and tour, copied (`SalesReel.tsx`, `Film.tsx`) so those stay
+unchanged, rendered without sound (the film in six parts of 3,000 frames, 6 minutes each). DaVinci
+Resolve 20.0.1 (free), driven through its in-app bridge, is the editor: the project, the bins, both
+timelines with the picture on V1, every voice line as its own clip at its exact frame on a mono track,
+the music on its own track, and both renders (H.264, AAC 48 kHz; the film in 4 min 15 s). A last pass
+set the loudness without touching Resolve's picture. Resolve 20.0's scripting has no transitions, fades
+or speed changes (those need 21.1), so the motion stays in the graphics.
+
+**Found on the way:** a mono voice clip on Resolve's default stereo track plays in the left ear only
+(the first Reel render was silent on the right); the voices now sit on a mono track, measured equal
+in both channels. The bridge has to be started from Resolve (Workspace > Scripts > resolve_bridge), and a
+second start fails only because the first already holds its port.
+
+**Before posting:** ask the two friends about YouTube (both videos show their demo profiles; they
+agreed to Instagram); answer YouTube's AI question "Yes"; add Instagram's music to the Reel when
+posting.
