@@ -371,9 +371,10 @@ says "Works in any phone's browser" without "Android app".
 ### Instagram (`Instagram post` folder)
 
 `caption.txt` with an English caption (the voice is English), a Hinglish one, the comment to pin and
-the profile's bio. The Reel's end card is corrected in its source; the corrected file and a cover for
-the grid come with the renders below (version 2, `Kinaara-Reel-v2-voiceover.mp4`, is postable now
-if "· Android app" on its last card is acceptable).
+the profile's bio, with posting steps. **`Kinaara-Reel-v3.mp4`** is the Reel to post (rendered
+2026-12-20: 53.3 s, -14.0 LUFS, its end card "Works in any phone's browser" without "Android app"),
+with **`cover.jpg`** (1080 x 1920, the "This is Kinaara." frame; the words and the phone sit inside
+the 3:4 crop the profile grid shows).
 Music only from Instagram's library, low under the voice. No paid boost (Meta's permission for
 dating ads first), and never another app's name.
 
@@ -384,19 +385,20 @@ dating ads first), and never another app's name.
   fallback). The app's name, plus what it is, so people searching for a dating app find it; the
   same handle is planned for Instagram (launch plan, section 4).
 - `channel-description.txt` and `how-to-upload.txt` are ready; the picture (800 x 800, the rings) and
-  the banner (2560 x 1440, everything inside the 1546 x 423 area all screens show) are designed
-  (`Stills.tsx`) and render with the tour.
+  the banner (2560 x 1440, everything inside the 1546 x 423 area all screens show) are rendered
+  (`channel-picture.png`, `channel-banner.png`, from `Stills.tsx`); the rings fit the picture's
+  round crop.
 
 ### The full tour: "Kinaara: the full app tour"
 
 7:47, 1920 x 1080, 30 fps, with English subtitles (`YouTube\Kinaara-full-tour.srt`), YouTube
-chapters, a thumbnail and the title, description and tags (`video-details.txt`). **Built and checked
-on 27 stills, not rendered yet (2026-12-11):** Claude Code's memory guard stopped the full render
-about 15% in, because the laptop ran critically low on memory (VS Code and Chrome open beside the
-beta); its leftover processes were then stopped too. The render (about 35 minutes), the corrected
-Reel, the thumbnail and the channel art run on the owner's go, best with VS Code and Chrome closed,
-in the foreground in parts of under 10 minutes (a background render is stopped when memory runs
-short).
+chapters, a thumbnail and the title, description and tags (`video-details.txt`).
+**`YouTube\Kinaara-full-tour.mp4`, rendered 2026-12-20:** 7:47.6, 14,028 frames, H.264 High, 54 MB,
+-14.1 LUFS, tagged BT.709, its index at the front. On 2026-12-11 Claude Code's memory guard stopped a
+background render about 15% in (the laptop critically low on memory), so on the owner's go it ran in
+the foreground in parts of under 10 minutes: one bundle, the sound alone, the picture in five parts,
+joined without re-encoding, then the final pass (about 50 minutes in all). The frames either side of
+each join match, and the subtitles and chapters are the ones built with this timeline.
 
 | chapter | starts | what it shows |
 | --- | --- | --- |
