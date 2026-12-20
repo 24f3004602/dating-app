@@ -1,9 +1,12 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { StyleSheet } from "react-native";
 
+import { BRAND } from "@/config";
 import { fill, t } from "@/i18n/en";
+import { dateForPeople } from "@/i18n/time";
 import { color, space } from "@/theme/tokens";
+import { PlanScreen, plusHint } from "@/screens/plan";
 import { EditProfileScreen, PhotosScreen, POPULAR_CITIES, PrivacyScreen, ProfileScreen } from "@/screens/profile";
 import { fakeApi, problem } from "@/test/fakeApi";
 import { manipulations } from "@/test/imageManipulator";
@@ -458,4 +461,104 @@ test("You says when you're paused, before the visibility choice", async () => {
   const privacy = await screen.findByRole("button", { name: t.profile.privacy });
   expect(within(privacy).getByText(t.profile.paused)).toBeTruthy();
   expect(within(privacy).queryByText(t.privacy.likedOnly)).toBeNull();
+});
+
+// --- the plan under You (D199) ----------------------------------------------------------------
+
+const PLUS = fill(t.plan.name, { brand: BRAND });
+const PASS = { available: true, kind: "pass", amount: 29900, currency: "INR", period: null, interval: null, days: 30 } as const;
+const NOT_ENTITLED = { status: "none", entitled: false, paid_until: null, renews: false } as const;
+const ENTITLED = { status: "active", entitled: true, paid_until: "2026-12-19T12:00:00Z", renews: false } as const;
+const PAYMENT = {
+  id: "0b6f3c1e-2a4d-4f8e-9c7b-1d2e3f4a5b6c", code: "K7Q2M9PX", status: "open", amount: 29900, currency: "INR", days: 30,
+  payee_vpa: "kinaara.plus@example", payee_name: "Kinaara Test", upi_url: "upi://pay?pa=kinaara.plus@example", qr: null,
+  utr: null, created_at: "2026-11-19T09:00:00Z", open_until: "2026-11-21T09:00:00Z", submitted_at: null, decided_at: null,
+  reject_reason: null, plus_until: null,
+} as const; // prettier-ignore
+/** The You screen's API with the plan: `plan`, the member's subscription and their latest pass payment. */
+function plusApi({ plan = PASS as object, sub = NOT_ENTITLED as object, payment = null as object | null } = {}) {
+  return fakeApi({
+    "GET /v1/me/profile": () => ({ status: 200, body: PROFILE }),
+    "GET /v1/me": () => ({ status: 200, body: ME }),
+    "GET /v1/plan": () => ({ status: 200, body: plan }),
+    "GET /v1/me/subscription": () => ({ status: 200, body: sub }),
+    "GET /v1/me/plus-payment": () => ({ status: 200, body: payment }),
+  });
+}
+const asked = (calls: { path: string }[], path: string) => calls.filter((c) => c.path === path).length;
+
+test("PLUS-ROW-1: You lists the plan after Preferences, with its price and what it brings, and opens it (D199)", async () => {
+  const { api } = plusApi();
+  await renderWithApp(<ProfileScreen canPay />, api);
+  const row = await screen.findByRole("button", { name: PLUS });
+  expect(await within(row).findByText(fill(t.plan.rowWhat, { price: "₹299 for 30 days" }))).toBeTruthy();
+  const rows = screen.getAllByRole("button");
+  const at = (name: string) => rows.indexOf(screen.getByRole("button", { name }));
+  expect(at(PLUS)).toBeGreaterThan(0);
+  expect(at(PLUS)).toBe(at(t.preferences.open) + 1);
+  expect(at(t.profile.privacy)).toBe(at(PLUS) + 1);
+  await fireEvent.press(row);
+  expect(mockRouter.push).toHaveBeenLastCalledWith("/plan");
+});
+
+test("PLUS-ROW-2: the row says where the member's pass stands", async () => {
+  const { api } = plusApi({ sub: ENTITLED, payment: { ...PAYMENT, status: "approved", plus_until: ENTITLED.paid_until } });
+  await renderWithApp(<ProfileScreen canPay />, api);
+  const row = await screen.findByRole("button", { name: PLUS });
+  expect(await within(row).findByText(fill(t.plan.rowActive, { date: dateForPeople(ENTITLED.paid_until) }))).toBeTruthy();
+
+  // The most pressing first: a payment being checked, then one waiting for its reference, then one refused.
+  const pass = PASS as never;
+  expect(plusHint(pass, ENTITLED as never, { ...PAYMENT, status: "submitted", utr: "612345678901" } as never)).toBe(t.plan.rowChecking);
+  expect(plusHint(pass, NOT_ENTITLED as never, PAYMENT as never)).toBe(t.plan.rowOpen);
+  expect(plusHint(pass, ENTITLED as never, PAYMENT as never)).toBe(t.plan.rowOpen);
+  const refused = { ...PAYMENT, status: "rejected", reject_reason: "not_found" } as never;
+  expect(plusHint(pass, NOT_ENTITLED as never, refused)).toBe(t.plan.rowRejected);
+  expect(plusHint(pass, ENTITLED as never, refused)).toBe(t.plan.rowRejected); // more days refused while a pass runs
+  // An expired payment, or none: the price again, or the pass while it runs.
+  expect(plusHint(pass, NOT_ENTITLED as never, { ...PAYMENT, status: "expired" } as never)).toBe(fill(t.plan.rowWhat, { price: "₹299 for 30 days" }));
+  expect(plusHint(pass, ENTITLED as never, null)).toBe(fill(t.plan.rowActive, { date: dateForPeople(ENTITLED.paid_until) }));
+  // A subscription (Razorpay, later) says its own price.
+  const monthly = { available: true, kind: "subscription", amount: 29900, currency: "INR", period: "monthly", interval: 1 } as never;
+  expect(plusHint(monthly, undefined, undefined)).toBe(fill(t.plan.rowWhat, { price: "₹299 a month" }));
+});
+
+test("PLUS-ROW-3: no row where the plan can't be bought or isn't sold, and nothing asked for it", async () => {
+  const store = plusApi();
+  const first = await renderWithApp(<ProfileScreen canPay={false} />, store.api);
+  await screen.findByRole("button", { name: t.preferences.open });
+  expect(screen.queryByRole("button", { name: PLUS })).toBeNull();
+  for (const path of ["/v1/plan", "/v1/me/subscription", "/v1/me/plus-payment"]) expect(asked(store.calls, path)).toBe(0);
+  await first.unmount();
+
+  // Still none once the plan is known (opened from Live's "See Kinaara Plus" in the same build).
+  const seen = plusApi();
+  const second = await renderWithApp(<><PlanScreen canPay={false} /><ProfileScreen canPay={false} /></>, seen.api);
+  expect(await screen.findByText(fill(t.plan.notHere, { plan: PLUS }))).toBeTruthy();
+  await screen.findByRole("button", { name: t.preferences.open });
+  expect(screen.queryByRole("button", { name: PLUS })).toBeNull();
+  await second.unmount();
+
+  const off = plusApi({ plan: { available: false, kind: "pass", amount: null, currency: null, period: null, interval: null, days: null } });
+  await renderWithApp(<ProfileScreen canPay />, off.api);
+  await waitFor(() => expect(asked(off.calls, "/v1/plan")).toBe(1));
+  await screen.findByRole("button", { name: t.preferences.open });
+  expect(screen.queryByRole("button", { name: PLUS })).toBeNull();
+  expect(asked(off.calls, "/v1/me/subscription") + asked(off.calls, "/v1/me/plus-payment")).toBe(0);
+});
+
+test("PLUS-ROW-4: You reads a payment being checked without asking again every 30 seconds (the plan screen does)", async () => {
+  jest.useFakeTimers();
+  try {
+    const { api, calls } = plusApi({ payment: { ...PAYMENT, status: "submitted", utr: "612345678901" } });
+    await renderWithApp(<ProfileScreen canPay />, api);
+    expect(await within(await screen.findByRole("button", { name: PLUS })).findByText(t.plan.rowChecking)).toBeTruthy();
+    const before = asked(calls, "/v1/me/plus-payment");
+    await act(async () => {
+      jest.advanceTimersByTime(95_000);
+    });
+    expect(asked(calls, "/v1/me/plus-payment")).toBe(before);
+  } finally {
+    jest.useRealTimers();
+  }
 });

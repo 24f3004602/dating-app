@@ -45,9 +45,10 @@ export function useLiveSettings() {
   });
 }
 
-export function usePlan() {
+/** `enabled: false` never asks (You in a build that can't sell the plan, D199). */
+export function usePlan({ enabled = true }: { enabled?: boolean } = {}) {
   const { api } = useAuth();
-  return useQuery({ queryKey: liveKeys.plan, queryFn: () => unwrap(api.GET("/v1/plan")), staleTime: 10 * 60_000 });
+  return useQuery({ queryKey: liveKeys.plan, queryFn: () => unwrap(api.GET("/v1/plan")), staleTime: 10 * 60_000, enabled });
 }
 
 /** `enabled: false` never asks (a build without ads has no use for it outside the plan screen). */
@@ -56,14 +57,17 @@ export function useSubscription({ enabled = true }: { enabled?: boolean } = {}) 
   return useQuery({ queryKey: liveKeys.subscription, queryFn: () => unwrap(api.GET("/v1/me/subscription")), enabled });
 }
 
-/** The pass payment in progress (D127): while it's being checked, look again every 30 seconds. */
-export function usePlusPayment(enabled: boolean) {
+/**
+ * The pass payment in progress (D127): while it's being checked, look again every 30 seconds.
+ * `poll: false` only reads it (You's Plus row, D199: the tab stays mounted, so it mustn't ask all day).
+ */
+export function usePlusPayment(enabled: boolean, { poll = true }: { poll?: boolean } = {}) {
   const { api } = useAuth();
   return useQuery({
     queryKey: liveKeys.plusPayment,
     queryFn: () => unwrap(api.GET("/v1/me/plus-payment")),
     enabled,
-    refetchInterval: (query) => (query.state.data?.status === "submitted" ? 30_000 : false),
+    refetchInterval: (query) => (poll && query.state.data?.status === "submitted" ? 30_000 : false),
   });
 }
 

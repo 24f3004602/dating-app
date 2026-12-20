@@ -9,12 +9,14 @@
  * (Apple 3.1.1, Google Play's payments policy; D094): until in-app purchase exists they
  * say the plan isn't available in this version.
  */
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, Linking, Platform, StyleSheet, View } from "react-native";
 
 import { ADS_IN_BUILD } from "@/ads/config";
 import {
   type PlanOut,
+  type PlusPaymentOut,
   type SubscriptionOut,
   useCheckout,
   useLive,
@@ -31,7 +33,7 @@ import { dateForPeople, timeInIndia } from "@/i18n/time";
 import { fill, t } from "@/i18n/en";
 import { planName } from "@/screens/live";
 import { space } from "@/theme/tokens";
-import { Body, Button, Caption, ExternalLink, Heading, Loading, Notice, Plate, Screen, TextField } from "@/ui/primitives";
+import { Body, Button, Caption, ExternalLink, Heading, ListRow, Loading, Notice, Plate, Screen, TextField } from "@/ui/primitives";
 
 /** "₹299" */
 export function money(amount: number, currency: string): string {
@@ -61,6 +63,36 @@ export function priceLine(plan: PlanOut): string {
 export function passLine(plan: PlanOut): string {
   if (!plan.amount || !plan.currency || !plan.days) return "";
   return fill(t.plan.passPrice, { price: money(plan.amount, plan.currency), days: plan.days });
+}
+
+/**
+ * What the plan's row under You says (D199), most pressing first: a payment waiting for its
+ * reference or being checked, then one we couldn't confirm, then the member's own pass, and
+ * otherwise the price and what it brings.
+ */
+export function plusHint(plan: PlanOut, mine: SubscriptionOut | undefined, payment: PlusPaymentOut | null | undefined): string {
+  if (payment?.status === "submitted") return t.plan.rowChecking;
+  if (payment?.status === "open") return t.plan.rowOpen;
+  if (payment?.status === "rejected") return t.plan.rowRejected;
+  if (mine?.entitled && mine.paid_until) return fill(t.plan.rowActive, { date: dateForPeople(mine.paid_until) });
+  const price = plan.kind === "pass" ? passLine(plan) : priceLine(plan);
+  return price ? fill(t.plan.rowWhat, { price }) : "";
+}
+
+/**
+ * The plan under You (D199): until now it opened only from Live's buttons, so members who never
+ * used Live never saw it. Shown only where it can be bought (the web app, D197; store builds
+ * never point to paying outside the store, D094) and while the server sells it.
+ */
+export function PlusRow({ canPay = WEB_CHECKOUT }: { canPay?: boolean } = {}) {
+  const router = useRouter();
+  const plan = usePlan({ enabled: canPay });
+  const shown = canPay && plan.data?.available === true;
+  const sub = useSubscription({ enabled: shown });
+  const payment = usePlusPayment(shown && plan.data?.kind === "pass", { poll: false });
+  if (!shown || !plan.data) return null;
+  const hint = plusHint(plan.data, sub.data, payment.data);
+  return <ListRow label={planName()} hint={hint || undefined} opens onPress={() => router.push("/plan")} />;
 }
 
 /** The note the payment link fills in ("Kinaara Plus K7Q2M9PX"), read from the link itself. */

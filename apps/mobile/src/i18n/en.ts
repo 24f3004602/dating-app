@@ -737,6 +737,12 @@ export const en = {
     },
     startAgain: "Start again",
     terms: "Payments and refunds (terms)",
+    // The plan's row under You (D199): the price and what it brings, or where the member's pass stands.
+    rowWhat: "{price}: more Live calls, and longer ones",
+    rowActive: "Yours until {date}",
+    rowOpen: "Payment started: send us its UPI reference",
+    rowChecking: "We're checking your payment",
+    rowRejected: "We couldn't confirm your payment",
   },
   privacy: {
     title: "Privacy",

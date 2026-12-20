@@ -22,8 +22,9 @@ import {
 } from "@/api/hooks";
 import { messageFor } from "@/api/messages";
 import { useAuth } from "@/auth/AuthProvider";
-import { API_URL } from "@/config";
+import { API_URL, WEB_CHECKOUT } from "@/config";
 import { fill, t } from "@/i18n/en";
+import { PlusRow } from "@/screens/plan";
 import { color, radius, space } from "@/theme/tokens";
 import { useTour } from "@/tour/TourProvider";
 import { FormField } from "@/ui/FormField";
@@ -76,7 +77,8 @@ function QueryError({ error, retry }: { error: unknown; retry: () => void }) {
 /** Photos are kept to six (the API's limit too). */
 const MAX_PHOTOS = 6;
 
-export function ProfileScreen() {
+/** `canPay`: whether the plan can be bought in this build (config.ts), for its row (D199). */
+export function ProfileScreen({ canPay = WEB_CHECKOUT }: { canPay?: boolean } = {}) {
   const router = useRouter();
   const { signOut, signOutEverywhere } = useAuth();
   const profile = useMyProfile();
@@ -133,6 +135,7 @@ export function ProfileScreen() {
             onPress={() => router.push("/photo-check")}
           />
           <ListRow label={t.preferences.open} opens onPress={() => router.push("/preferences")} />
+          <PlusRow canPay={canPay} />
           <ListRow label={t.profile.privacy} hint={privacyHint(p)} opens onPress={() => router.push("/privacy")} />
           <ListRow label={t.safety.open} opens onPress={() => router.push("/safety")} />
           <ListRow label={t.notifications.open} opens onPress={() => router.push("/notifications")} />
