@@ -487,13 +487,13 @@ The owner made Kinaara's Instagram account, its YouTube channel and an email for
 `kinaaraonline@gmail.com`, and asked: "guide me to instagram page settings like bio etc. what to fill
 also for youtube ... also guide me for posting both video and reel on youtube and instagram". The
 guide is `SETUP-AND-POSTING-GUIDE.txt`, beside the videos in `Downloads\Kinaara videos` (with the
-channel picture and banner) and in `Desktop\Kinaara Reel clips`. The owner does the clicks: Claude
+channel picture and banner). The owner deleted `Desktop\Kinaara Reel clips` on 2026-12-21 (it's in
+the Recycle Bin); the masters stay in `~\Movies\Kinaara` and `kinaara-reel-studio\out`. The owner does the clicks: Claude
 can't sign in, and never types or keeps passwords.
 
 - **The email:** `kinaaraonline@gmail.com` is the sign-in and the public contact of both accounts
-  (2-Step Verification by app or passkey, backup codes on paper). The website, the documents and the
-  alerts still use the beta's `CONTACT_EMAIL`, a different address; switching it is a settings
-  change and a restart, on the owner's go.
+  (2-Step Verification by app or passkey, backup codes on paper). Since 2026-12-21 (D203) it is also the
+  beta's `CONTACT_EMAIL`: the website and its documents name it, and the alerts go to it.
 - **Instagram:** a Business account, category "App page" (else "Internet company"); the username
   `kinaara.app`, as on YouTube; the name "Kinaara | Dating App India" (the name field is searched).
   Bio, 141 of 150 characters: "Dating that respects your time 🤍 / Up to 15 people a day, matched
