@@ -493,7 +493,8 @@ can't sign in, and never types or keeps passwords.
 
 - **The email:** `kinaaraonline@gmail.com` is the sign-in and the public contact of both accounts
   (2-Step Verification by app or passkey, backup codes on paper). Since 2026-12-21 (D203) it is also the
-  beta's `CONTACT_EMAIL`: the website and its documents name it, and the alerts go to it.
+  beta's `CONTACT_EMAIL`: the website and its documents name it, and the alerts go to it; and (D204) the
+  beta's emails, sign-up codes included, are sent from it.
 - **Instagram:** a Business account, category "App page" (else "Internet company"); the username
   `kinaara.app`, as on YouTube; the name "Kinaara | Dating App India" (the name field is searched).
   Bio, 141 of 150 characters: "Dating that respects your time 🤍 / Up to 15 people a day, matched
