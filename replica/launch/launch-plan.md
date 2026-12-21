@@ -59,8 +59,9 @@ matches rarer for everyone.
 
 ### Instagram (organic first)
 
-- **Profile:** handle to choose and check (for example `kinaara.app`); bio: "Fewer, better
-  introductions · Delhi NCR · 18+ · Beta"; link: kinaara.online. Highlights: How it works, Safety,
+- **Profile (D202, 2026-12-21; the owner made the account):** a Business account, handle `kinaara.app`;
+  the bio and settings are in `marketing/marketing.md` section 8 (all of India since D162, so no "Delhi
+  NCR"); link: kinaara.online; contact kinaaraonline@gmail.com. Highlights: How it works, Safety,
   Live, Plus.
 - **The first Reel** (D138): `marketing/reel`, rendered by the `reel` workflow in English and
   Hinglish (1080 x 1920, 23 s, H.264, cover at 6.6 s). It is silent on purpose: add a track from

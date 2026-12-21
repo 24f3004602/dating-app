@@ -478,3 +478,62 @@ second start fails only because the first already holds its port.
 **Before posting:** ask the two friends about YouTube (both videos show their demo profiles; they
 agreed to Instagram); answer YouTube's AI question "Yes"; add Instagram's music to the Reel when
 posting.
+
+---
+
+## 8. The channels' profiles, and posting both videos (2026-12-21)
+
+The owner made Kinaara's Instagram account, its YouTube channel and an email for the app,
+`kinaaraonline@gmail.com`, and asked: "guide me to instagram page settings like bio etc. what to fill
+also for youtube ... also guide me for posting both video and reel on youtube and instagram". The
+guide is `SETUP-AND-POSTING-GUIDE.txt`, beside the videos in `Downloads\Kinaara videos` (with the
+channel picture and banner) and in `Desktop\Kinaara Reel clips`. The owner does the clicks: Claude
+can't sign in, and never types or keeps passwords.
+
+- **The email:** `kinaaraonline@gmail.com` is the sign-in and the public contact of both accounts
+  (2-Step Verification by app or passkey, backup codes on paper). The website, the documents and the
+  alerts still use the beta's `CONTACT_EMAIL`, a different address; switching it is a settings
+  change and a restart, on the owner's go.
+- **Instagram:** a Business account, category "App page" (else "Internet company"); the username
+  `kinaara.app`, as on YouTube; the name "Kinaara | Dating App India" (the name field is searched).
+  Bio, 141 of 150 characters: "Dating that respects your time 🤍 / Up to 15 people a day, matched
+  both ways / Equal likes · Free safety tools / 18+ · Free to join · India · Beta 👇" (and a
+  Hinglish one). The link "Join free" goes to kinaara.online. The email is the contact; no phone
+  (it would be public). Two-factor by app; Hidden Words on, with abuse and scam words in Hindi and
+  English.
+- **Music (D202):** a Business account gets only the music Instagram clears for business use, so the
+  Reel's music comes from that list. Not a Creator account for film songs: the labels license those
+  for personal use, and a brand's Reel using them can be muted. Both copies of the sales Reel's
+  `caption.txt` now say so.
+- **YouTube:** as planned in section 6 (Kinaara Dating, `@kinaara.app`, the rings and the banner).
+  Plus: the contact email, country India, keywords, not made for kids, the phone check (custom
+  thumbnails), comments held for review with stricter filtering, and People & Blogs and English as
+  the upload defaults.
+- **Posting order:**
+  1. The Reel on Instagram first (the friends agreed to Instagram), 7-10 pm IST, shared to a Story
+     with a link sticker.
+  2. Only after both friends agree to YouTube: the film (its details file, AI "Yes", subtitles, end
+     screen).
+  3. The same Reel as a Short, with its own title and description (links in Shorts aren't
+     tappable). The film becomes its related video once the channel has YouTube's advanced
+     features.
+  4. Each profile links to the other.
+
+  The 10-minute film isn't for Instagram: it's 16:9, and Reels over 3 minutes aren't recommended
+  to non-followers.
+
+**Checked 2026-12-21** (third-party guides that cite Instagram's and YouTube's help pages, so these
+are approximate; the apps have the final word):
+- Instagram: bio 150 characters, name 30 (two changes in 14 days), up to 5 links.
+- Reels over 3 minutes aren't recommended to non-followers.
+- YouTube: a verified phone unlocks custom thumbnails; a Short's related-video link needs advanced
+  features.
+- Business accounts get only the business-cleared music.
+
+Sources:
+- https://www.outstand.so/blog/instagram-character-limits
+- https://instapect.com/blog/instagram-reel-length
+- https://www.trymaas.com/blog/instagram-business-account-trending-music-risks/
+- https://outfeed.ai/blog/youtube-phone-verification/
+- https://www.asendify.co/blog/how-to-add-a-related-video-link-to-youtube-shorts/ (citing YouTube
+  Help 14075157)
